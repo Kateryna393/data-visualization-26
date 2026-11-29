@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Unseen — Glacier X-Ray</title>
+  <meta name="description" content="An X-ray view of Swiss glacier loss: ice volume, water equivalence, summer heat and mass balance.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="synthetic-banner" id="synthetic-banner" hidden>
+    <strong>Synthetic preview — not real data.</strong> Invented values to test the interface.
+    <button type="button" id="exit-synthetic">Exit preview</button>
+  </div>
+
+  <header class="topbar">
+    <a class="brand" href="#ice">THE UNSEEN <span>— GLACIER X-RAY</span></a>
+    <nav aria-label="Sections">
+      <a href="#ice" data-nav="ice">01 Ice</a>
+      <a href="#years" data-nav="years">02 Missing Years</a>
+      <a href="#heat" data-nav="heat">03 Rising Heat</a>
+      <a href="#method" data-nav="method">04 Data</a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ============ 01 THE DISAPPEARING ICE ============ -->
+    <section class="sec sec-ice" id="ice" aria-labelledby="ice-title">
+      <div class="ice-left">
+        <p class="eyebrow">01 — The disappearing ice</p>
+        <h1 id="ice-title">The ice<br>we lose.</h1>
+        <p class="lede">How much glacier ice has Switzerland lost? The X-ray shows the remaining ice of the selected year inside its former extent.</p>
+
+        <div class="legend-block">
+          <p class="eyebrow">Glacier X-ray</p>
+          <p class="small">Ice thickness (relative)</p>
+          <div class="ramp ramp-ice"></div>
+          <div class="ramp-labels"><span>Less ice</span><span>More ice</span></div>
+          <ul class="keys">
+            <li><span class="k k-line"></span>Ice extent <b data-bind="refYear">—</b></li>
+            <li><span class="k k-ghost"></span>Ice lost since <b data-bind="refYear">—</b></li>
+            <li><span class="k k-glow"></span>Ice margin <b data-bind="year">—</b></li>
+          </ul>
+          <p class="badge">Symbolic shape · volume from data</p>
+          <p class="small muted">The mountain and the ice shape are procedural, not a map of a real glacier. The amount of ice drawn is proportional to GLAMOS Swiss ice volume.</p>
+        </div>
+
+        <div class="view-controls" role="group" aria-label="View controls">
+          <button type="button" class="seg is-active" data-view="3d" aria-pressed="true">3D</button>
+          <button type="button" class="seg" data-view="2d" aria-pressed="false">2D</button>
+          <span class="sep"></span>
+          <button type="button" class="icon" id="zoom-in" aria-label="Zoom in">+</button>
+          <button type="button" class="icon" id="zoom-out" aria-label="Zoom out">−</button>
+          <button type="button" class="icon" id="view-reset" aria-label="Reset view">⟲</button>
+        </div>
+        <p class="small muted hint">Drag to rotate · Ctrl/⌘ + scroll to zoom</p>
+      </div>
+
+      <div class="ice-viz">
+        <div class="glacier-canvas" id="glacier-canvas"></div>
+        <svg class="annotations" id="annotations" aria-hidden="true"></svg>
+        <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+        <div class="layer-overlay" id="layer-overlay" hidden></div>
+        <div class="viz-state" id="ice-state" hidden></div>
+      </div>
+
+      <aside class="ice-right" aria-label="Ice loss indicators">
+        <p class="eyebrow">Ice volume change <span class="range" data-bind="rangeLabel">—</span></p>
+        <div class="hero-row">
+          <p class="hero-num" id="hero-loss">—</p>
+          <p class="hero-pct"><span id="hero-pct">—</span><small>of Switzerland's glacier ice<br>since <b data-bind="refYear">—</b></small></p>
+        </div>
+        <dl class="indicators" id="indicators"></dl>
+        <a class="teaser" href="#years">
+          <span class="eyebrow">The missing years</span>
+          <span class="teaser-num" id="teaser-years">—</span>
+          <span class="small">years of Switzerland's public water supply, as an equal volume of water →</span>
+        </a>
+      </aside>
+
+      <div class="ice-bottom">
+        <div class="layers" role="group" aria-label="Data layers">
+          <p class="eyebrow">Data layers</p>
+          <button type="button" class="layer-btn is-active" data-layer="volume" aria-pressed="true"><svg viewBox="0 0 16 16"><path d="M8 1 15 5v6l-7 4-7-4V5z M1 5l7 4 7-4 M8 9v6"/></svg>Volume</button>
+          <button type="button" class="layer-btn" data-layer="thickness" aria-pressed="false"><svg viewBox="0 0 16 16"><path d="M1 4l7 3 7-3-7-3z M1 8l7 3 7-3 M1 12l7 3 7-3"/></svg>Thickness</button>
+          <button type="button" class="layer-btn" data-layer="mb" aria-pressed="false"><svg viewBox="0 0 16 16"><path d="M2 14V9 M5 14V6 M8 14V10 M11 14V4 M14 14V8"/></svg>Mass Balance</button>
+          <button type="button" class="layer-btn" data-layer="temp" aria-pressed="false"><svg viewBox="0 0 16 16"><path d="M8 2a1.5 1.5 0 0 1 1.5 1.5v6.6a3 3 0 1 1-3 0V3.5A1.5 1.5 0 0 1 8 2z"/></svg>Temperature</button>
+        </div>
+        <div class="spark-block">
+          <div class="spark" id="spark"></div>
+          <div>
+            <p class="eyebrow">Switzerland — total glacier volume</p>
+            <p class="spark-vals" id="spark-vals">—</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 02 THE MISSING YEARS ============ -->
+    <section class="sec sec-years" id="years" aria-labelledby="years-title">
+      <div class="years-left">
+        <p class="eyebrow">02 — The missing years</p>
+        <h2 id="years-title">How many years of Switzerland's water supply does the lost ice equal?</h2>
+        <div class="years-toggle" role="radiogroup" aria-label="Which loss">
+          <button type="button" class="seg is-active" data-loss="cumulative" role="radio" aria-checked="true">Since <span data-bind="refYear">—</span></button>
+          <button type="button" class="seg" data-loss="annual" role="radio" aria-checked="false">In <span data-bind="year">—</span> only</button>
+        </div>
+        <p class="years-big"><span id="years-num">—</span><small>years</small></p>
+        <p class="years-sub" id="years-sub">—</p>
+        <ol class="chain" id="chain"></ol>
+        <p class="small muted caveat">This compares volumes only. Glacier meltwater is not drinking water, and Switzerland has not lost these years of future water supply. One layer = <span id="unit-label">—</span>.</p>
+      </div>
+      <div class="years-viz">
+        <div class="stack-canvas" id="stack-canvas"></div>
+        <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+        <div class="viz-state" id="years-state" hidden></div>
+        <p class="stack-caption" id="stack-caption"></p>
+      </div>
+      <div class="years-ruler" aria-label="Inspect layers">
+        <p class="eyebrow">Layers</p>
+        <div class="ruler" id="ruler" role="listbox" aria-label="Year-equivalent layers"></div>
+        <p class="small muted" id="inspect-label">Hover or use ↑ ↓ to inspect a layer.</p>
+      </div>
+    </section>
+
+    <!-- ============ 03 THE RISING HEAT ============ -->
+    <section class="sec sec-heat" id="heat" aria-labelledby="heat-title">
+      <header class="sec-head">
+        <p class="eyebrow">03 — Climate context</p>
+        <h2 id="heat-title">THE RISING HEAT</h2>
+        <p class="lede">Summer (June–August) temperature anomalies for Switzerland and the globe, both relative to 1991–2020. Switzerland has warmed faster than the global mean.</p>
+      </header>
+      <div class="chart-block">
+        <div class="chart-head">
+          <ul class="legend-inline"><li><span class="k k-orange"></span>Switzerland, Jun–Aug</li><li><span class="k k-global"></span>Global, Jun–Aug</li></ul>
+          <p class="small muted" id="temp-source"></p>
+        </div>
+        <div class="chart" id="temp-chart"></div>
+      </div>
+      <div class="chart-block">
+        <div class="chart-head">
+          <div>
+            <p class="eyebrow">Annual glacier mass balance <span class="unit">m w.e.</span></p>
+            <p class="small muted">Positive = more snow accumulated than melted (gain). Negative = net loss. Winter snow and summer melt both decide the outcome.</p>
+          </div>
+          <div class="years-toggle" role="radiogroup" aria-label="Mass balance view">
+            <button type="button" class="seg is-active" data-mb="annual" role="radio" aria-checked="true">Annual</button>
+            <button type="button" class="seg" data-mb="seasonal" role="radio" aria-checked="false">Winter &amp; summer</button>
+          </div>
+        </div>
+        <div class="chart" id="mb-chart"></div>
+        <p class="small muted" id="mb-source"></p>
+      </div>
+    </section>
+
+    <!-- ============ 04 DATA & METHODOLOGY ============ -->
+    <section class="sec sec-method" id="method" aria-labelledby="method-title">
+      <p class="eyebrow">04 — Data &amp; methodology</p>
+      <h2 id="method-title">How this is made.</h2>
+      <div id="method-content"></div>
+    </section>
+  </main>
+
+  <!-- ============ TIMELINE (shared by all sections) ============ -->
+  <div class="timeline" role="group" aria-label="Year">
+    <button type="button" class="play" id="play" aria-label="Play"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="i-play" d="M7 4.5 15.5 10 7 15.5z"/><g class="i-pause"><rect x="5.5" y="4.5" width="3" height="11"/><rect x="11.5" y="4.5" width="3" height="11"/></g></svg></button>
+    <div class="track" id="track" tabindex="0" role="slider" aria-label="Selected year"><svg id="track-svg"></svg></div>
+    <div class="year-ctrl">
+      <button type="button" id="prev" aria-label="Previous year">‹</button>
+      <output id="year-box" aria-live="polite">—</output>
+      <button type="button" id="next" aria-label="Next year">›</button>
+    </div>
+    <label class="ref-ctrl"><span>Baseline</span><select id="ref-select" aria-label="Reference year for cumulative comparisons"></select></label>
+  </div>
+
+  <div class="watermark" id="watermark" hidden aria-hidden="true">Synthetic preview — not real data</div>
+
+  <script src="lib/d3.min.js"></script>
+  <script src="lib/p5.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/data.js"></script>
+  <script src="demo/demo-data.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/glacier3d.js"></script>
+  <script src="js/stack3d.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

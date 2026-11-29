@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Unraveling — Switzerland's Disappearing Glaciers</title>
+  <meta name="description" content="An interactive data visualization of Swiss glacier loss, summer temperature and mass balance.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="mode-unravel is-loading">
+
+  <!-- Shown only in synthetic preview mode -->
+  <div class="synthetic-banner" id="synthetic-banner" hidden>
+    <strong>Synthetic preview — not real data.</strong>
+    Invented values to test the interface. <button type="button" id="exit-synthetic">Exit preview</button>
+  </div>
+
+  <header class="masthead">
+    <div class="title-block">
+      <p class="kicker">Switzerland's disappearing glaciers</p>
+      <h1 class="title"><span data-mode-title="unravel">The Unraveling</span><span data-mode-title="water">Water Equivalence</span></h1>
+      <p class="intro" data-mode-intro="unravel">Every strand is a measured share of glacier ice. As the years pass, strands disappear in proportion to the ice that was lost. Their colour is that summer's temperature.</p>
+      <p class="intro" data-mode-intro="water">How many years of drinking water for everyone in Switzerland does one year of glacier ice loss equal? A theoretical volume comparison, not water that can actually be used.</p>
+    </div>
+    <nav class="mode-switch" aria-label="Visualization mode">
+      <button type="button" class="mode-btn is-active" data-mode="unravel" aria-pressed="true">The Unraveling</button>
+      <button type="button" class="mode-btn" data-mode="water" aria-pressed="false">Water Equivalence</button>
+      <button type="button" class="method-btn" id="open-method">Method &amp; data</button>
+    </nav>
+  </header>
+
+  <main class="stage">
+    <section class="viz" aria-label="Visualization">
+      <div class="view view-unravel" id="view-unravel">
+        <canvas id="strands" aria-label="Strand visualization of glacier ice" role="img"></canvas>
+        <div class="viz-note" id="unravel-note" hidden></div>
+        <div class="legend" id="legend"></div>
+      </div>
+
+      <div class="view view-water" id="view-water" hidden>
+        <div class="water-statement" id="water-statement"></div>
+        <div class="water-grid-wrap">
+          <svg id="water-svg" role="img" aria-label="Switzerland outlines filled with water"></svg>
+        </div>
+        <div class="water-basis" role="radiogroup" aria-label="Per-person water basis" id="water-basis"></div>
+      </div>
+
+      <div class="empty-state" id="empty-state" hidden></div>
+      <div class="watermark" id="watermark" hidden aria-hidden="true">Synthetic preview — not real data</div>
+    </section>
+
+    <aside class="panel" aria-label="Selected values">
+      <div class="panel-year" id="panel-year">—</div>
+      <p class="panel-selection" id="panel-selection"></p>
+
+      <dl class="readout" id="readout"></dl>
+
+      <div class="control-group">
+        <label class="control-label" for="glacier-select">Glacier</label>
+        <select id="glacier-select"></select>
+        <p class="hint" id="glacier-coverage"></p>
+      </div>
+
+      <fieldset class="control-group layers-toggle">
+        <legend class="control-label">Data layers</legend>
+        <label><input type="checkbox" data-layer="swiss"> <span class="swatch swatch-temp"></span>Swiss summer temperature</label>
+        <label><input type="checkbox" data-layer="global"> <span class="swatch swatch-global"></span>Global temperature</label>
+        <label><input type="checkbox" data-layer="mb"> <span class="swatch swatch-mb"></span>Mass balance</label>
+      </fieldset>
+
+      <figure class="relation" id="relation" hidden>
+        <svg id="relation-svg"></svg>
+        <figcaption id="relation-caption"></figcaption>
+      </figure>
+
+      <p class="panel-note" id="panel-note"></p>
+    </aside>
+  </main>
+
+  <footer class="dock">
+    <div class="strips" id="strips"></div>
+    <div class="timeline">
+      <button type="button" class="play" id="play" aria-label="Play">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path class="icon-play" d="M6 4 L16 10 L6 16 Z"/><g class="icon-pause"><rect x="5" y="4" width="3.2" height="12"/><rect x="11.8" y="4" width="3.2" height="12"/></g></svg>
+      </button>
+      <div class="track" id="track" tabindex="0" role="slider" aria-label="Year" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
+        <svg id="track-svg"></svg>
+      </div>
+      <div class="track-range" id="track-range"></div>
+    </div>
+  </footer>
+
+  <!-- Methodology, sources and data status -->
+  <div class="method" id="method" hidden role="dialog" aria-modal="true" aria-labelledby="method-title">
+    <div class="method-inner">
+      <button type="button" class="method-close" id="close-method" aria-label="Close">Close</button>
+      <h2 id="method-title">Method, sources &amp; data status</h2>
+      <div id="method-content"></div>
+    </div>
+  </div>
+
+  <script src="lib/d3.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/data.js"></script>
+  <script src="demo/demo-data.js"></script>
+  <script src="js/unraveling.js"></script>
+  <script src="js/layers.js"></script>
+  <script src="js/water.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

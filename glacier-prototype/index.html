@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Data Visualization</title>
+  <meta name="description" content="An X-ray map of Swiss glacier loss, its water equivalent and the summer heat behind it.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#overview">DATA VISUALIZATION</a>
+    <nav aria-label="Sections">
+      <a href="#overview" class="is-active">Overview</a>
+      <a href="#glaciers" id="nav-glaciers">Glaciers</a>
+      <a href="#heat">Climate</a>
+      <a href="#about">Data</a>
+      <button type="button" class="help-btn" id="open-intro" aria-label="How to read this page">?</button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="app" id="overview" aria-label="Glacier X-ray">
+      <!-- left: title, how to read, view -->
+      <div class="col-left">
+        <h1 id="title">From glacier<br>to water.</h1>
+        <p class="lede" id="lede">An X-ray of Switzerland's glaciers: what is left, what has melted, and what that water means.</p>
+
+        <div class="legend">
+          <p class="eyebrow">How to read the map</p>
+          <ul class="keys">
+            <li><span class="k k-ice"></span><span><b>Ice still there</b><small>brighter = thicker</small></span></li>
+            <li><span class="k k-lost"></span><span><b>Ice lost since <em data-bind="ref">—</em></b><small>melted into water</small></span></li>
+            <li><span class="k k-solid"></span><span><b>Glacier outline</b><small>solid <em data-bind="ref">—</em> · dashed <em data-bind="year">—</em></small></span></li>
+          </ul>
+          <div class="ramp-mini" aria-hidden="true"><span>less ice</span><i></i><span>more ice</span></div>
+        </div>
+
+        <div class="view-switch" role="group" aria-label="View">
+          <button type="button" class="seg is-active" data-view="3d" aria-pressed="true">3D</button>
+          <button type="button" class="seg" data-view="2d" aria-pressed="false">2D</button>
+          <button type="button" class="icon" id="zoom-in" aria-label="Zoom in">+</button>
+          <button type="button" class="icon" id="zoom-out" aria-label="Zoom out">−</button>
+          <button type="button" class="icon" id="reset" aria-label="Reset view">⟲</button>
+        </div>
+
+        <div class="fly" id="glaciers">
+          <label class="eyebrow" for="glacier-select">Fly to a glacier</label>
+          <select id="glacier-select"></select>
+          <button type="button" class="back" id="back" hidden>← Back to all of Switzerland</button>
+        </div>
+      </div>
+
+      <!-- center: map -->
+      <div class="col-map">
+        <div class="map" id="map">
+          <canvas id="gl" aria-label="X-ray map of Switzerland's glaciers. Drag to rotate, scroll to zoom, click a glacier to fly in." role="img"></canvas>
+          <svg class="overlay" id="overlay" aria-hidden="true"></svg>
+          <div class="markers" id="markers"></div>
+          <div class="focus-title" id="focus-title" hidden></div>
+          <div class="heat-label" id="heat-label" hidden></div>
+          <div class="layer-panel" id="layer-panel" hidden></div>
+          <span class="demo-tag">Demo data · random values</span>
+          <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+          <p class="map-hint">Drag to rotate · scroll to zoom · click a glacier</p>
+
+          <div class="intro" id="intro" hidden role="dialog" aria-labelledby="intro-title">
+            <p class="eyebrow">Before you start</p>
+            <h2 id="intro-title">Three things to know</h2>
+            <ol>
+              <li><span class="dot d-ice"></span><div><b>White-blue = ice that is still there.</b> Brighter means thicker.</div></li>
+              <li><span class="dot d-lost"></span><div><b>Turquoise = ice that has melted</b> since the comparison year. Every dot is water that used to be a glacier.</div></li>
+              <li><span class="dot d-time"></span><div><b>Move through time</b> with the slider at the bottom. Hover over a year to preview it on the map.</div></li>
+            </ol>
+            <p class="small">On the right you can see what the lost ice means as water for Switzerland. Click a glacier to fly in.</p>
+            <button type="button" class="btn" id="close-intro">Start exploring</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- right: the story in two steps -->
+      <aside class="col-right" aria-label="What the loss means">
+        <section class="card">
+          <p class="label"><span class="num">01</span><span id="r-label">Ice lost</span></p>
+          <p class="big" id="r-ice">—</p>
+          <p class="cap" id="r-ice-cap">—</p>
+          <div class="vbar" aria-hidden="true"><i class="v-left"></i><i class="v-lost"></i></div>
+        </section>
+
+        <section class="card">
+          <p class="label"><span class="num">02</span>The same as water</p>
+          <p class="big ice" id="r-years">—</p>
+          <p class="cap" id="r-years-cap">—</p>
+          <button type="button" class="icons" id="w-icons" aria-label="Open the water explanation"></button>
+          <button type="button" class="link" id="open-water">How we calculated this →</button>
+        </section>
+      </aside>
+    </section>
+
+    <!-- timeline -->
+    <section class="dock" aria-label="Timeline">
+      <div class="tl-legend">
+        <div class="tl-item"><span class="sw-stripes" aria-hidden="true"></span><span><b>Summer temperature</b> — each thin stripe is one summer (top: Switzerland, below: world). <em class="c-blue">Blue</em> = cooler, <em class="c-orange">orange</em> = hotter than the 1991–2020 average.</span></div>
+        <div class="tl-item"><span class="sw-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span><b>Glacier balance</b> — bar up: glaciers gained ice that year, bar down: they lost ice.</span></div>
+        <div class="tl-item tl-hint">Hover a year to preview it on the map · click to select</div>
+      </div>
+      <div class="timeline">
+        <button type="button" class="play" id="play" aria-label="Play"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="i-play" d="M7 4.5 15.5 10 7 15.5z"/><g class="i-pause"><rect x="5.5" y="4.5" width="3" height="11"/><rect x="11.5" y="4.5" width="3" height="11"/></g></svg></button>
+        <div class="track" id="track" tabindex="0" role="slider" aria-label="Year"><svg id="track-svg"></svg></div>
+        <div class="year-ctrl">
+          <button type="button" id="prev" aria-label="Previous year">‹</button>
+          <output id="year-box">—</output>
+          <button type="button" id="next" aria-label="Next year">›</button>
+        </div>
+        <label class="ref-ctrl"><span>Compare with</span><select id="ref-select" aria-label="Comparison year"></select></label>
+      </div>
+      <div class="layers-row">
+        <div class="layers" role="group" aria-label="Map layers">
+          <span class="eyebrow">Map layers</span>
+          <button type="button" class="layer-btn is-active" data-layer="volume"><svg viewBox="0 0 16 16"><path d="M8 1 15 5v6l-7 4-7-4V5z M1 5l7 4 7-4 M8 9v6"/></svg>Volume</button>
+          <button type="button" class="layer-btn" data-layer="thickness"><svg viewBox="0 0 16 16"><path d="M1 4l7 3 7-3-7-3z M1 8l7 3 7-3 M1 12l7 3 7-3"/></svg>Thickness</button>
+          <button type="button" class="layer-btn" data-layer="mb"><svg viewBox="0 0 16 16"><path d="M2 14V9 M5 14V6 M8 14V10 M11 14V4 M14 14V8"/></svg>Mass Balance</button>
+          <button type="button" class="layer-btn" data-layer="temp"><svg viewBox="0 0 16 16"><path d="M8 2a1.5 1.5 0 0 1 1.5 1.5v6.6a3 3 0 1 1-3 0V3.5A1.5 1.5 0 0 1 8 2z"/></svg>Temperature</button>
+        </div>
+        <div class="total">
+          <div class="spark" id="spark"></div>
+          <div><p class="eyebrow">Switzerland — total glacier ice</p><p class="total-v" id="total-v">—</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- climate -->
+    <section class="sec" id="heat" aria-labelledby="heat-title">
+      <p class="eyebrow">Climate context</p>
+      <h2 id="heat-title">The rising heat.</h2>
+      <p class="lede wide">June–August temperature anomalies for Switzerland and the globe, both relative to 1991–2020, and the annual glacier mass balance for every year. Click any year to move the whole page there.</p>
+      <div class="chart-block">
+        <ul class="legend-inline"><li><span class="k k-orange"></span>Switzerland, summer</li><li><span class="k k-global"></span>Global, summer</li></ul>
+        <div class="chart" id="temp-chart"></div>
+      </div>
+      <div class="chart-block">
+        <div class="chart-head">
+          <p class="eyebrow">Annual glacier mass balance <span class="muted">m w.e.</span></p>
+          <div class="seg-group" role="radiogroup" aria-label="Mass balance view">
+            <button type="button" class="seg is-active" data-mb="annual">Annual</button>
+            <button type="button" class="seg" data-mb="seasonal">Winter &amp; summer</button>
+          </div>
+        </div>
+        <div class="chart" id="mb-chart"></div>
+        <p class="small muted">Positive = more snow accumulated in winter than melted in summer. Negative = net loss.</p>
+      </div>
+    </section>
+
+    <section class="sec about" id="about" aria-labelledby="about-title">
+      <p class="eyebrow">Data &amp; method</p>
+      <h2 id="about-title">What is real, what is not (yet).</h2>
+      <div class="about-grid">
+        <div><h3>Demo data</h3><p>All numbers on this page are <strong>random demo values</strong>, generated with a fixed seed so the design can be developed. They are not measurements. The next step is connecting the GLAMOS, MeteoSwiss, NASA GISTEMP and SVGW files described in the README.</p></div>
+        <div><h3>The map</h3><p>The Swiss border is a hand-traced approximation. The relief is a stylised procedural model (Alps, Plateau, Jura), not a real elevation model. Glacier positions are approximate. Ice drawn per glacier is proportional to its volume; turquoise glow marks ice lost since the comparison year.</p></div>
+        <div><h3>Water equivalence</h3><p>Water (km³) = lost ice (km³) × 0.9. Years = water ÷ 0.931 km³, Switzerland's public water supply in 2022 (SVGW: 931 million m³). One Switzerland icon = one year. This compares volumes only; meltwater is not drinking water.</p></div>
+        <div><h3>Temperature</h3><p>Summer = June–August mean. Both series are shown as anomalies relative to 1991–2020. Air temperature is shown beside the ice, never as its colour.</p></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- water explainer (pop-up) -->
+  <div class="modal" id="water-modal" hidden role="dialog" aria-modal="true" aria-labelledby="wm-title">
+    <div class="modal-box">
+      <button type="button" class="modal-close" id="close-water" aria-label="Close">×</button>
+      <p class="eyebrow">The missing years</p>
+      <h2 id="wm-title">—</h2>
+      <div class="wm-steps" id="wm-steps"></div>
+      <div class="wm-compare">
+        <div><p class="eyebrow">To picture the water</p><div id="wm-lakes"></div></div>
+        <div><p class="eyebrow">Per person in Switzerland</p><div id="wm-person"></div></div>
+      </div>
+      <p class="tiny muted" id="wm-foot"></p>
+    </div>
+  </div>
+
+  <script src="lib/d3.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/swiss.js"></script>
+  <script src="js/demo-model.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/map3d.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
