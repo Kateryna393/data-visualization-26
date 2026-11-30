@@ -30,7 +30,11 @@ const css = (c, a = 1) => `rgba(${Math.round(c.r * 255)},${Math.round(c.g * 255)
 const S = {
   layers: { measured: true, interp: true, nodata: true, lost: true },
   mode3d: true, selected: null, hover: null, fly: null, detail: null,
+  mode: 'model',            // 'model' = ice through time, 'meas' = measured snapshot
+  year: 2026, target: 2026, playing: false, shownYear: null,
 };
+const Y0 = 1915, Y1 = 2026;
+let ICE, iceCells, MB, Hice;   // ice model meta, Int16 cells, mass balance, ice grid on the 200 m terrain
 let T, E0, N0, H;          // terrain meta, scene origin (LV95), Int16 heights
 let G = [];                 // glaciers
 let cells;                  // Int16Array thickness cells
@@ -46,6 +50,8 @@ async function load() {
     ['glaciers_sgi2023.geojson', 'json', 'Loading SGI 2023 outlines…'],
     ['thickness_cells_i16.bin', 'buf', 'Loading GLAMOS thickness…'],
     ['massbalance_swisswide.json', 'json', 'Loading mass balance…'],
+    ['ice_model.json', 'json', 'Loading ice model…'],
+    ['ice_model_100m_i16.bin', 'buf', 'Loading ice model…'],
   ];
   const out = [];
   for (let i = 0; i < steps.length; i++) {
@@ -121,18 +127,22 @@ controls.rotateSpeed = 0.6;
 
 // ------------------------------------------------------------------ shaders
 const terrainVS = /* glsl */`
-  varying vec3 vW; varying vec3 vN; varying float vH;
+  attribute float aIce; uniform float uCarve; uniform float uIceX;
+  varying vec3 vW; varying vec3 vN; varying float vH; varying float vIce;
   void main() {
-    vec4 w = modelMatrix * vec4(position, 1.0);
-    vW = w.xyz; vN = normal; vH = position.y;
+    vec3 p = position;
+    p.y -= aIce * uIceX * uCarve;          // bedrock = surface - reference ice thickness
+    vec4 w = modelMatrix * vec4(p, 1.0);
+    vW = w.xyz; vN = normal; vH = p.y; vIce = aIce * uCarve;
     gl_Position = projectionMatrix * viewMatrix * w;
   }`;
 const terrainFS = /* glsl */`
   uniform sampler2D uTex; uniform vec4 uB;      // x0, zNorth, x1, zSouth
   uniform vec3 uFog; uniform vec2 uFogR; uniform float uVE; uniform float uTime; uniform float uScan;
-  varying vec3 vW; varying vec3 vN; varying float vH;
+  varying vec3 vW; varying vec3 vN; varying float vH; varying float vIce;
   void main() {
     vec3 n = normalize(vN);
+    if (vIce > 0.0005) n = normalize(mix(n, vec3(0.0, 1.0, 0.0), 0.35));
     float hm = vH / uVE * 1000.0;
     vec3 L = normalize(vec3(-0.55, 0.62, -0.56));
     float dif = max(dot(n, L), 0.0);
@@ -141,13 +151,14 @@ const terrainFS = /* glsl */`
     vec3 lo = vec3(0.030, 0.040, 0.047), hi = vec3(0.30, 0.335, 0.36);
     vec3 base = mix(lo, hi, pow(e, 0.85));
     vec3 col = base * (0.28 + 1.05 * dif) + vec3(0.010, 0.018, 0.024) * sky;
+    col *= 1.0 - 0.35 * smoothstep(0.0, 0.25, vIce);   // carved bedrock a little darker
     float slope = 1.0 - n.y;
     col += vec3(0.05, 0.07, 0.08) * smoothstep(0.35, 0.8, slope) * dif;
     // contours every 250 m, stronger every 1000 m
     float f1 = abs(fract(hm / 250.0 + 0.5) - 0.5) * 250.0;
     float f2 = abs(fract(hm / 1000.0 + 0.5) - 0.5) * 1000.0;
     float w1 = fwidth(hm);
-    col += vec3(0.20, 0.32, 0.38) * (0.045 * (1.0 - smoothstep(0.0, w1 * 1.1, f1)) + 0.07 * (1.0 - smoothstep(0.0, w1 * 1.3, f2)));
+    if (vIce < 0.0005) col += vec3(0.20, 0.32, 0.38) * (0.045 * (1.0 - smoothstep(0.0, w1 * 1.1, f1)) + 0.07 * (1.0 - smoothstep(0.0, w1 * 1.3, f2)));
     // glaciers
     vec2 uv = vec2((vW.x - uB.x) / (uB.z - uB.x), (uB.w - vW.z) / (uB.w - uB.y));
     if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
@@ -215,6 +226,7 @@ function buildTerrain(c0, r0, c1, r1, step) {
   const cols = Math.floor((c1 - c0) / step) + 1, rows = Math.floor((r1 - r0) / step) + 1;
   const pos = new Float32Array(cols * rows * 3), nor = new Float32Array(cols * rows * 3);
   const valid = new Uint8Array(cols * rows);
+  const ice = new Float32Array(cols * rows);
   const cs = T.cell_m;
   for (let j = 0; j < rows; j++) {
     const r = r0 + j * step;
@@ -223,6 +235,7 @@ function buildTerrain(c0, r0, c1, r1, step) {
       let h = hRaw(c, r);
       const E = T.x_first_centre + c * cs, N = T.y_first_centre - r * cs;
       valid[k] = isNaN(h) ? 0 : 1;
+      if (Hice) ice[k] = ySc(Hice[r * T.nx + c]);
       if (isNaN(h)) h = 0;
       pos[k * 3] = sx(E); pos[k * 3 + 1] = ySc(h); pos[k * 3 + 2] = sz(N);
       const s = Math.max(1, step >> 1);
@@ -247,6 +260,7 @@ function buildTerrain(c0, r0, c1, r1, step) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  g.setAttribute('aIce', new THREE.BufferAttribute(ice, 1));
   g.setIndex(pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
   g.computeBoundingSphere();
   return g;
@@ -254,10 +268,13 @@ function buildTerrain(c0, r0, c1, r1, step) {
 
 const fogU = { value: BG.clone() }, fogR = { value: new THREE.Vector2(400, 900) };
 const timeU = { value: 0 }, scanU = { value: 0 };
+const carveU = { value: 1 }, iceXU = { value: 1 }, iceOnU = { value: 1 };
+const ratioU = { value: new Array(12).fill(1) };
 function terrainMaterial(tex, bounds, offset = false) {
   return new THREE.ShaderMaterial({
     vertexShader: terrainVS, fragmentShader: terrainFS,
-    uniforms: { uTex: { value: tex }, uB: { value: bounds }, uFog: fogU, uFogR: fogR, uVE: { value: VE }, uTime: timeU, uScan: scanU },
+    uniforms: { uTex: { value: tex }, uB: { value: bounds }, uFog: fogU, uFogR: fogR, uVE: { value: VE }, uTime: timeU, uScan: scanU,
+      uCarve: carveU, uIceX: iceXU },
     polygonOffset: offset, polygonOffsetFactor: offset ? -2 : 0, polygonOffsetUnits: offset ? -4 : 0,
   });
 }
@@ -303,6 +320,12 @@ function paintWindow(win, W, Hh, opts) {
   const list = G.filter(inWin);
   // 1) base for every glacier (= "no thickness data" unless covered below)
   const hatch = hatchPattern(ctx, opts.hatch);
+  if (S.mode === 'model') {               // ice volume carries the information: only footprints + outlines
+    for (const g of list) { pathFor(ctx, g, X, Y); ctx.fillStyle = 'rgba(70,140,220,0.16)'; ctx.fill('evenodd'); }
+    const ms0 = mask.width / W; mctx.fillStyle = '#fff';
+    for (const g of list) { pathFor(mctx, g, (E) => X(E) * ms0, (N) => Y(N) * ms0); mctx.fill('evenodd'); }
+    return { color, mask };
+  }
   for (const g of list) {
     pathFor(ctx, g, X, Y);
     ctx.fillStyle = S.layers.nodata ? 'rgba(55,120,205,0.26)' : 'rgba(55,120,205,0.08)';
@@ -482,6 +505,254 @@ function buildPoints() {
   scene.add(ptsMesh);
 }
 
+// ------------------------------------------------------------------ ice volume
+// One translucent column per 100 m cell, from the bedrock up to the modelled
+// ice surface of the selected year. Height = ref thickness x catchment ratio.
+const iceVS = /* glsl */`
+  attribute float aH;      // reference (2023) ice thickness, scene units, true vertical scale
+  attribute float aCat;    // catchment index
+  attribute vec2 aGS;      // slope of the 2023 ice surface (dy/dx, dy/dz)
+  attribute vec2 aGH;      // slope of the thickness field
+  uniform float uR[12]; uniform float uOn; uniform float uVE;
+  varying vec3 vW; varying vec3 vN; varying float vT;
+  void main() {
+    float r = uR[int(aCat + 0.5)];
+    // ice surface of the year = bed + H*r = surface + H*(r-1)  (linear in r, so is its slope)
+    vec3 p = position;
+    p.y += aH * (r - 1.0) + 0.002;
+    vec2 g = aGS + (r - 1.0) * aGH;
+    vN = normalize(vec3(-g.x, 1.0, -g.y));
+    vT = aH * r / uVE * 1000.0;            // thickness in metres
+    if (uOn < 0.01) p.y -= 500.0;
+    vec4 w = modelMatrix * vec4(p, 1.0);
+    vW = w.xyz;
+    gl_Position = projectionMatrix * viewMatrix * w;
+  }`;
+const iceFS = /* glsl */`
+  uniform float uOn; uniform float uTime; uniform vec3 uFog; uniform vec2 uFogR;
+  varying vec3 vW; varying vec3 vN; varying float vT;
+  void main() {
+    if (vT < 0.5) discard;
+    vec3 n = vN;
+    // slow liquid shimmer on the surface (lighting only, geometry untouched)
+    float t = uTime * 0.35;
+    n = normalize(n + 0.035 * vec3(sin(vW.x * 47.0 + t) + sin(vW.z * 31.0 - t * 1.3), 0.0,
+                                   cos(vW.z * 43.0 + t * 0.8) + sin((vW.x + vW.z) * 23.0 + t)));
+    vec3 v = normalize(cameraPosition - vW);
+    vec3 L = normalize(vec3(-0.55, 0.62, -0.56));
+    // Beer-Lambert: deeper ice absorbs more -> deeper blue, less see-through
+    float ab = 1.0 - exp(-vT / 140.0);
+    vec3 shallow = vec3(0.62, 0.92, 1.0), deep = vec3(0.03, 0.30, 0.78);
+    vec3 col = mix(shallow, deep, ab) * (0.55 + 0.55 * max(dot(n, L), 0.0));
+    float fr = pow(1.0 - max(dot(n, v), 0.0), 4.0);
+    vec3 sky = vec3(0.55, 0.78, 0.95);
+    float spec = pow(max(dot(n, normalize(L + v)), 0.0), 90.0);
+    float a = clamp(0.30 + 0.55 * ab + 0.2 * fr, 0.0, 0.9);
+    float rim = smoothstep(40.0, 2.0, vT);  // thin margins glow like wet edges
+    vec3 rgb = col * a + sky * fr * 0.28 + vec3(1.0) * spec * 0.55 + vec3(0.5, 0.9, 1.0) * rim * 0.25;
+    float d = length(cameraPosition - vW);
+    float f = (1.0 - smoothstep(uFogR.x, uFogR.y, d)) * uOn;
+    gl_FragColor = vec4(rgb * f, a * f);
+  }`;
+// the same model at 1915: a faint "water" shell over the ice that is gone
+const ghostVS = /* glsl */`
+  attribute float aH; attribute float aCat;
+  uniform float uR[12]; uniform float uG[12]; uniform float uOn; uniform float uVE;
+  varying vec3 vW; varying float vGap;
+  void main() {
+    int c = int(aCat + 0.5);
+    vec3 p = position;
+    p.y += aH * (uG[c] - 1.0) + 0.004;
+    vGap = aH * (uG[c] - uR[c]) / uVE * 1000.0;   // metres of ice lost here
+    if (uOn < 0.01) p.y -= 500.0;
+    vec4 w = modelMatrix * vec4(p, 1.0);
+    vW = w.xyz;
+    gl_Position = projectionMatrix * viewMatrix * w;
+  }`;
+const ghostFS = /* glsl */`
+  uniform float uOn; uniform vec3 uFog; uniform vec2 uFogR; uniform float uVE;
+  varying vec3 vW; varying float vGap;
+  void main() {
+    if (vGap < 3.0) discard;
+    float hm = vW.y / uVE * 1000.0;
+    float a = 0.07 * smoothstep(3.0, 80.0, vGap);
+    float d = length(cameraPosition - vW);
+    a *= (1.0 - smoothstep(uFogR.x, uFogR.y, d)) * uOn;
+    gl_FragColor = vec4(vec3(0.10, 0.80, 0.76) * a, a);
+  }`;
+let iceMesh, ghostMesh;
+const ghostU = { value: new Array(12).fill(1) };
+function buildIce() {
+  const C = ICE.cell_m, [gx0, gy0] = ICE.grid_origin_lv95;
+  // thickness and catchment per 100 m cell
+  const Hc = new Map(), Cc = new Map(), key = (i, j) => i * 100000 + j;
+  for (let i = 0; i < iceCells.length; i += 5) {
+    const k = key(iceCells[i], iceCells[i + 1]);
+    Hc.set(k, iceCells[i + 2] / 10); Cc.set(k, iceCells[i + 4] >> 2);
+  }
+  // vertices: every ice cell + its neighbours (thickness 0) so the ice tapers onto the rock
+  const vid = new Map(), pos = [], aH = [], aCat = [], gS = [], gH = [];
+  const Hget = (i, j) => Hc.get(key(i, j)) || 0;
+  const addV = (i, j) => {
+    const k = key(i, j);
+    if (vid.has(k)) return;
+    const E = gx0 + (i + 0.5) * C, N = gy0 + (j + 0.5) * C;
+    const h = heightNear(E, N);
+    if (isNaN(h)) { vid.set(k, -1); return; }
+    let cat = Cc.get(k);
+    if (cat === undefined) for (let di = -1; di <= 1 && cat === undefined; di++) for (let dj = -1; dj <= 1; dj++) { const c2 = Cc.get(key(i + di, j + dj)); if (c2 !== undefined) { cat = c2; break; } }
+    const d = C;                     // slopes from the relief and from the thickness grid
+    const he = heightNear(E + d, N), hw = heightNear(E - d, N), hn = heightNear(E, N + d), hs = heightNear(E, N - d);
+    const dhdE = ((isNaN(he) ? h : he) - (isNaN(hw) ? h : hw)) / (2 * d), dhdN = ((isNaN(hn) ? h : hn) - (isNaN(hs) ? h : hs)) / (2 * d);
+    const dHdE = (Hget(i + 1, j) - Hget(i - 1, j)) / (2 * d), dHdN = (Hget(i, j + 1) - Hget(i, j - 1)) / (2 * d);
+    vid.set(k, pos.length / 3);
+    pos.push(sx(E), ySc(h), sz(N));
+    aH.push(ySc(Hget(i, j))); aCat.push(cat || 0);
+    gS.push(dhdE * VE, -dhdN * VE);   // scene: x = E, z = -N
+    gH.push(dHdE * VE, -dHdN * VE);
+  };
+  for (const k of Hc.keys()) {
+    const i = Math.floor(k / 100000), j = k % 100000;
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) addV(i + di, j + dj);
+  }
+  const idx = [];
+  const done = new Set();
+  for (const k of Hc.keys()) {
+    const i = Math.floor(k / 100000), j = k % 100000;
+    for (let di = -1; di <= 0; di++) for (let dj = -1; dj <= 0; dj++) {
+      const a0 = i + di, b0 = j + dj, q = key(a0, b0);
+      if (done.has(q)) continue;
+      done.add(q);
+      const v00 = vid.get(key(a0, b0)), v10 = vid.get(key(a0 + 1, b0)), v01 = vid.get(key(a0, b0 + 1)), v11 = vid.get(key(a0 + 1, b0 + 1));
+      if ([v00, v10, v01, v11].some((v) => v === undefined || v < 0)) continue;
+      // +N is -z: keep counter-clockwise when seen from above
+      idx.push(v00, v10, v11, v00, v11, v01);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('aH', new THREE.Float32BufferAttribute(aH, 1));
+  g.setAttribute('aCat', new THREE.Float32BufferAttribute(aCat, 1));
+  g.setAttribute('aGS', new THREE.Float32BufferAttribute(gS, 2));
+  g.setAttribute('aGH', new THREE.Float32BufferAttribute(gH, 2));
+  g.setIndex(new THREE.Uint32BufferAttribute(idx, 1));
+  g.computeBoundingSphere();
+  iceMesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    vertexShader: iceVS, fragmentShader: iceFS, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    uniforms: { uR: ratioU, uOn: iceOnU, uVE: { value: VE }, uTime: timeU, uFog: fogU, uFogR: fogR },
+  }));
+  iceMesh.frustumCulled = false;
+  iceMesh.renderOrder = 1;
+  ghostMesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    vertexShader: ghostVS, fragmentShader: ghostFS, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+    uniforms: { uR: ratioU, uG: ghostU, uOn: iceOnU, uVE: { value: VE }, uFog: fogU, uFogR: fogR },
+  }));
+  ghostMesh.frustumCulled = false;
+  ghostMesh.renderOrder = 2;
+  scene.add(iceMesh, ghostMesh);
+  // carve the relief under the ice: deepest 100 m cell inside each 200 m terrain cell
+  Hice = new Float32Array(T.nx * T.ny);
+  for (const [k, hm] of Hc) {
+    const i = Math.floor(k / 100000), j = k % 100000;
+    const E = gx0 + (i + 0.5) * C, N = gy0 + (j + 0.5) * C;
+    const c = Math.round((E - T.x_first_centre) / T.cell_m), r = Math.round((T.y_first_centre - N) / T.cell_m);
+    if (c >= 0 && r >= 0 && c < T.nx && r < T.ny) Hice[r * T.nx + c] = Math.max(Hice[r * T.nx + c], hm);
+  }
+  ICE.catchments.forEach((c, i) => { ghostU.value[i] = catRatio(i, Y0); });
+}
+
+// ------------------------------------------------------------------ time
+const catIdx = {};
+function volAt(cat, y) {
+  const rows = MB.catchments[cat];
+  const i = Math.max(0, Math.min(rows.length - 2, Math.floor(y) - rows[0][0]));
+  const a = rows[i], b = rows[i + 1];
+  const f = Math.max(0, Math.min(1, y - a[0]));
+  return a[3] + (b[3] - a[3]) * f;
+}
+function rowAt(y) { const r = MB.catchments.Switzerland; return r[Math.max(0, Math.min(r.length - 1, y - r[0][0]))]; }
+function updateRatios(y) {
+  ICE.catchments.forEach((c, i) => {
+    let cat = c;
+    const ref = volAt(cat, ICE.ref_year);
+    if (!(ref >= 0.01)) cat = 'Switzerland';
+    ratioU.value[i] = volAt(cat, y) / volAt(cat, ICE.ref_year);
+  });
+}
+function catRatio(ci, y) {
+  let cat = ICE.catchments[ci];
+  if (!(volAt(cat, ICE.ref_year) >= 0.01)) cat = 'Switzerland';
+  return volAt(cat, y) / volAt(cat, ICE.ref_year);
+}
+function setYear(y, immediate = false) {
+  S.target = Math.max(Y0, Math.min(Y1, y));
+  if (immediate) S.year = S.target;
+}
+function setPlaying(on) {
+  S.playing = on;
+  if (on && S.target >= Y1 - 0.01) { S.target = Y0; S.year = Y0; }
+  $('play-icon').setAttribute('d', on ? 'M4 2.5h3v11H4zM9 2.5h3v11H9z' : 'M4 2.5v11l9-5.5z');
+  $('play').setAttribute('aria-label', on ? 'Pause' : 'Play');
+}
+const V1915 = () => MB.catchments.Switzerland[0][3];
+function renderYear(yr) {
+  const r = rowAt(yr), v0 = V1915();
+  $('year-out').textContent = yr; $('s-year').textContent = yr;
+  if ($('year').value != yr && !S.dragging) $('year').value = yr;
+  $('s-vol').textContent = fmt(r[3], 1);
+  $('s-bar').style.width = (r[3] / v0 * 100).toFixed(1) + '%';
+  const lost = v0 - r[3];
+  $('s-loss').textContent = lost >= 0 ? fmt(lost, 1) : '+' + fmt(-lost, 1);
+  $('s-pct').textContent = lost > 0.05 ? '−' + fmt(lost / v0 * 100) + '%' : lost < -0.05 ? 'more than 1915' : '0%';
+  $('s-mb').textContent = r[2] == null ? 'not given' : `${r[2] > 0 ? '+' : r[2] < 0 ? '−' : ''}${fmt(Math.abs(r[2]), 2)} m w.e.`;
+  $('s-area').textContent = fmt(r[1]);
+  const yrs = lost * 0.9 / 0.931;
+  $('s-water').innerHTML = lost > 0.05
+    ? `The ice lost since 1915 equals <b>${fmt(yrs)} ${Math.round(yrs) === 1 ? 'year' : 'years'}</b> of Switzerland's public water supply.`
+    : 'Reference year: the volume measured in 1915.';
+  drawCursor(yr);
+  if (S.selected) renderModelInfo(S.selected, yr);
+}
+
+// timeline chart: annual mass balance bars + remaining volume
+let TL = null;
+function drawTimeline() {
+  const svg = $('tl-chart'), W = svg.clientWidth || 800, Hh = 64;
+  svg.setAttribute('viewBox', `0 0 ${W} ${Hh}`);
+  const rows = MB.catchments.Switzerland;
+  const X = (y) => 7 + (y - Y0) / (Y1 - Y0) * (W - 14);
+  const z0 = 16, k = 12, bw = Math.max(1, (W - 14) / (Y1 - Y0) - 1.2);
+  const vmax = V1915() * 1.02, VY = (v) => Hh - v / vmax * (Hh - 6);
+  let bars = '';
+  for (const r of rows) {
+    if (r[2] == null) continue;
+    const h = Math.abs(r[2]) * k;
+    bars += `<rect data-y="${r[0]}" x="${(X(r[0]) - bw / 2).toFixed(1)}" y="${(r[2] < 0 ? z0 : z0 - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0.8, h).toFixed(1)}" fill="${r[2] < 0 ? '#ff8a3d' : '#4d9fff'}"/>`;
+  }
+  const line = rows.map((r, i) => `${i ? 'L' : 'M'}${X(r[0]).toFixed(1)},${VY(r[3]).toFixed(1)}`).join('');
+  let ax = '';
+  for (let y = 1920; y <= 2020; y += 10) ax += `<text class="tl-ax" x="${X(y)}" y="${Hh + 14}" text-anchor="middle">${y}</text><line x1="${X(y)}" x2="${X(y)}" y1="${Hh + 2}" y2="${Hh + 5}" stroke="rgba(170,215,235,.3)"/>`;
+  svg.innerHTML = `<path d="${line}L${X(Y1)},${Hh}L${X(Y0)},${Hh}Z" fill="rgba(111,214,255,.07)"/>
+    <line x1="0" x2="${W}" y1="${z0}" y2="${z0}" stroke="rgba(170,215,235,.25)"/>
+    <g id="tl-bars">${bars}</g>
+    <path d="${line}" fill="none" stroke="#8fe3ff" stroke-width="1.3"/>
+    ${ax}
+    <line id="tl-cur" y1="-4" y2="${Hh + 2}" stroke="#fff" stroke-width="1"/>
+    <circle id="tl-dot" r="3" fill="#fff"/>`;
+  TL = { X, VY, W };
+  drawCursor(Math.round(S.year));
+}
+function drawCursor(yr) {
+  if (!TL) return;
+  const x = TL.X(Math.max(Y0, Math.min(Y1, S.year)));
+  const c = $('tl-cur'), d = $('tl-dot');
+  c.setAttribute('x1', x); c.setAttribute('x2', x);
+  d.setAttribute('cx', x); d.setAttribute('cy', TL.VY(volAt('Switzerland', S.year)));
+  for (const el of $('tl-bars').children) el.setAttribute('opacity', +el.dataset.y <= yr ? 1 : 0.22);
+}
+
 // detail patch at full 200 m resolution with a sharp local texture
 function buildDetail(g) {
   clearDetail();
@@ -539,7 +810,7 @@ function setHover(g) {
   if (S.hover === g) return;
   S.hover = g;
   if (hoverLine) { scene.remove(hoverLine); hoverLine.geometry.dispose(); hoverLine = null; }
-  if (g && g !== S.selected) { hoverLine = outlineOf(g, 0xffffff, 0.75, 0.07); scene.add(hoverLine); }
+  if (g && g !== S.selected && S.mode !== 'model') { hoverLine = outlineOf(g, 0xffffff, 0.75, 0.07); scene.add(hoverLine); }
   canvas.style.cursor = g ? 'pointer' : '';
 }
 
@@ -611,7 +882,7 @@ function homeView() {
   const wKm = T.nx * T.cell_m / 1000, hKm = T.ny * T.cell_m / 1000;
   const vf = THREE.MathUtils.degToRad(camera.fov), hf = 2 * Math.atan(Math.tan(vf / 2) * camera.aspect);
   const target = new THREE.Vector3(-6, 0.8, S.mode3d ? 10 : 6);
-  const dist = Math.max((wKm * 0.6) / Math.tan(hf / 2), (hKm * (S.mode3d ? 0.42 : 0.6)) / Math.tan(vf / 2));
+  const dist = Math.max((wKm * 0.66) / Math.tan(hf / 2), (hKm * (S.mode3d ? 0.5 : 0.78)) / Math.tan(vf / 2));
   const polar = S.mode3d ? 0.86 : 0.0001;
   return { target, pos: viewFor(target, dist, polar, 0) };
 }
@@ -624,6 +895,7 @@ function focusGlacier(g, fromSearch = false) {
   setHover(null);
   if (selLine) { scene.remove(selLine); selLine.geometry.dispose(); }
   selLine = outlineOf(g, 0xffffff, 1, 0.08);
+  selLine.visible = S.mode !== 'model';
   scene.add(selLine);
   buildDetail(g);
   const ce = (g.bb[0] + g.bb[2]) / 2, cn = (g.bb[1] + g.bb[3]) / 2;
@@ -659,8 +931,24 @@ function setMode(is3d) {
   const sph = new THREE.Spherical().setFromVector3(camera.position.clone().sub(t));
   flyTo(t, viewFor(t, dist, is3d ? 0.9 : 0.0001, is3d ? sph.theta : 0), 1100);
   document.querySelector('.hint').textContent = is3d
-    ? 'Drag to rotate · right-drag to pan · scroll to zoom · click a glacier'
-    : 'Drag to pan · right-drag to turn · scroll to zoom · click a glacier';
+    ? 'Drag to rotate · right-drag to pan · scroll to zoom · click a glacier · space = play'
+    : 'Drag to pan · right-drag to turn · scroll to zoom · click a glacier · space = play';
+}
+
+function setDataMode(mode) {
+  S.mode = mode;
+  const model = mode === 'model';
+  $('m-model').classList.toggle('on', model); $('m-meas').classList.toggle('on', !model);
+  $('m-model').setAttribute('aria-pressed', model); $('m-meas').setAttribute('aria-pressed', !model);
+  $('leg-model').hidden = !model; $('leg-meas').hidden = model;
+  $('sub-model').hidden = !model; $('sub-meas').hidden = model;
+  ptsMesh.material.uniforms.uShowM.value = !model && S.layers.measured ? 1 : 0;
+  ptsMesh.material.uniforms.uShowL.value = !model && S.layers.lost ? 1 : 0;
+  paintOverview();
+  if (S.detail) buildDetail(S.detail.g);
+  if (S.selected) showInfo(S.selected);
+  if (selLine) selLine.visible = !model;
+  setHover(null);
 }
 
 // ------------------------------------------------------------------ UI
@@ -688,30 +976,46 @@ function showInfo(g) {
     if (t.th_cells_outside_2023 > 0) h += `<p class="note">${fmt(t.th_cells_outside_2023)} measured cells now lie outside the 2023 outline (grey dots).</p>`;
   }
   $('i-th').innerHTML = h;
+  $('i-th').hidden = S.mode === 'model';
+  renderModelInfo(g, Math.round(S.year));
   $('info').hidden = false;
+}
+function renderModelInfo(g, yr) {
+  const m = ICE.glaciers[g.p.idx], box = $('i-model');
+  if (S.mode !== 'model' || !m) { box.hidden = true; return; }
+  const [ci, vref, hmean, hmax, share] = m;
+  const r = catRatio(ci, yr);
+  const cat = ICE.catchments[ci];
+  box.hidden = false;
+  box.innerHTML = `<p class="lh">Modelled ice · ${yr}</p>
+    <div class="row"><div><span class="big">${fmt(hmean * r)}</span> m<small>mean thickness</small></div>
+    <div><span class="big">${fmt(vref * r, vref * r < 0.1 ? 3 : 2)}</span> km³<small>volume</small></div></div>
+    <p class="badge">Regional estimate, not a measurement of this glacier</p>
+    <p class="note">${cat} catchment volume in ${yr}: ${fmt(r * 100)}% of 2023. Pattern: ${share > 0 ? fmt(share * 100) + '% GLAMOS radar data, rest estimated' : 'area-based estimate (no radar data)'}. Measured values: switch to “Measured thickness”.</p>`;
 }
 
 function drawRamp() {
-  const c = $('ramp'), x = c.getContext('2d');
   const col = new THREE.Color();
-  for (let i = 0; i < c.width; i++) {
-    rampColor(i / (c.width - 1) * RAMP_MAX, col);
-    x.fillStyle = css(col); x.fillRect(i, 0, 1, c.height);
+  document.querySelectorAll('.ramp-c').forEach((c) => {
+    const x = c.getContext('2d');
+    for (let i = 0; i < c.width; i++) {
+      rampColor(i / (c.width - 1) * RAMP_MAX, col);
+      x.fillStyle = css(col); x.fillRect(i, 0, 1, c.height);
+    }
+  });
+  // the modelled ice uses Beer-Lambert absorption (same formula as the ice shader)
+  const ci = $('ramp-ice');
+  if (ci) {
+    const x = ci.getContext('2d'), sh = new THREE.Color(0.62, 0.92, 1.0), dp = new THREE.Color(0.03, 0.30, 0.78);
+    for (let i = 0; i < ci.width; i++) {
+      const ab = 1 - Math.exp(-(i / (ci.width - 1) * RAMP_MAX) / 140);
+      col.copy(sh).lerp(dp, ab);
+      x.fillStyle = css(col, 0.35 + 0.6 * ab); x.clearRect(i, 0, 1, ci.height); x.fillRect(i, 0, 1, ci.height);
+    }
   }
-  const ax = $('ramp-ax');
-  ax.innerHTML = [0, 150, 300, 450, 600].map((v) => `<span style="left:${v / RAMP_MAX * 100}%">${v === 600 ? '600+' : v}</span>`).join('');
-}
-
-function drawVolume(mb) {
-  const rows = mb.catchments.Switzerland.filter((r) => r[3] != null);
-  const y0 = rows[0][0], y1 = rows[rows.length - 1][0];
-  const vmax = Math.max(...rows.map((r) => r[3]));
-  const X = (y) => (y - y0) / (y1 - y0) * 220, Y = (v) => 52 - v / vmax * 48;
-  const d = rows.map((r, i) => `${i ? 'L' : 'M'}${X(r[0]).toFixed(1)},${Y(r[3]).toFixed(1)}`).join('');
-  $('vol').innerHTML = `<path d="${d}L220,54L0,54Z" fill="rgba(111,214,255,.10)"/><path d="${d}" fill="none" stroke="#6fd6ff" stroke-width="1.2" vector-effect="non-scaling-stroke"/>
-    <circle cx="${X(y1)}" cy="${Y(rows[rows.length - 1][3])}" r="2.4" fill="#fff"/>`;
-  const a = rows[0], b = rows[rows.length - 1];
-  $('vol-cap').innerHTML = `<b>${fmt(a[3], 1)} km³</b> in ${a[0]} → <b>${fmt(b[3], 1)} km³</b> in ${b[0]} (−${fmt((1 - b[3] / a[3]) * 100)}%)`;
+  document.querySelectorAll('.ramp-ax').forEach((ax) => {
+    ax.innerHTML = [0, 150, 300, 450, 600].map((v) => `<span style="left:${v / RAMP_MAX * 100}%">${v === 600 ? '600+' : v}</span>`).join('');
+  });
 }
 
 // labels for the largest glaciers (greedy, no overlaps)
@@ -721,7 +1025,7 @@ function updateLabels() {
   const W = canvas.clientWidth, Hh = canvas.clientHeight;
   const dist = controls.getDistance();
   const minArea = dist > 250 ? 15 : dist > 120 ? 4 : dist > 40 ? 1.5 : 0.6;
-  const blocks = ['info', 'legend-box', 'vol-box', 'top-box', 'tools-box'].map((id) => $(id)).filter((el) => el && !el.hidden).map((el) => el.getBoundingClientRect());
+  const blocks = ['info', 'legend-box', 'stats-box', 'top-box', 'tools-box'].map((id) => $(id)).filter((el) => el && !el.hidden).map((el) => el.getBoundingClientRect());
   const placed = [];
   const used = new Set();
   for (const g of G) {
@@ -731,7 +1035,7 @@ function updateLabels() {
     if (v3.z > 1 || Math.abs(v3.x) > 1.05 || Math.abs(v3.y) > 1.05) continue;
     const x = (v3.x + 1) / 2 * W, y = (1 - v3.y) / 2 * Hh;
     const w = g.p.name.length * 6.2 + 8;
-    if (x - w / 2 < 4 || x + w / 2 > W - 4 || y < 24) continue;
+    if (x - w / 2 < 4 || x + w / 2 > W - 4 || y < 24 || y > Hh - 150) continue;
     if (placed.some((r) => Math.abs(r.x - x) < (r.w + w) / 2 && Math.abs(r.y - y) < 16)) continue;
     if (blocks.some((b) => x + w / 2 > b.left - 8 && x - w / 2 < b.right + 8 && y > b.top - 8 && y - 18 < b.bottom + 8)) continue;
     placed.push({ x, y, w });
@@ -761,8 +1065,8 @@ function wire() {
       const k = b.dataset.layer;
       S.layers[k] = !S.layers[k];
       b.classList.toggle('on', S.layers[k]); b.setAttribute('aria-pressed', S.layers[k]);
-      ptsMesh.material.uniforms.uShowM.value = S.layers.measured ? 1 : 0;
-      ptsMesh.material.uniforms.uShowL.value = S.layers.lost ? 1 : 0;
+      ptsMesh.material.uniforms.uShowM.value = S.mode === 'meas' && S.layers.measured ? 1 : 0;
+      ptsMesh.material.uniforms.uShowL.value = S.mode === 'meas' && S.layers.lost ? 1 : 0;
       if (k !== 'lost') { paintOverview(); if (S.detail) buildDetail(S.detail.g); }
     };
   });
@@ -811,6 +1115,31 @@ function wire() {
     if (e.key === 'r') { clearSelection(); goHome(); }
   });
   window.addEventListener('resize', resize);
+  // modes + depth
+  $('m-model').onclick = () => setDataMode('model');
+  $('m-meas').onclick = () => setDataMode('meas');
+  // timeline
+  const yr = $('year');
+  yr.addEventListener('input', () => { S.dragging = true; setPlaying(false); setYear(+yr.value); });
+  yr.addEventListener('change', () => { S.dragging = false; });
+  yr.addEventListener('pointerup', () => { S.dragging = false; });
+  $('play').onclick = () => setPlaying(!S.playing);
+  const tip = $('tl-tip');
+  yr.addEventListener('pointermove', (e) => {
+    const rc = yr.getBoundingClientRect();
+    const y = Math.round(Y0 + Math.max(0, Math.min(1, (e.clientX - rc.left - 7) / (rc.width - 14))) * (Y1 - Y0));
+    const r = rowAt(y);
+    tip.innerHTML = `${y} · ${r[2] == null ? '–' : (r[2] > 0 ? '+' : '') + r[2].toFixed(2) + ' m w.e.'} · ${r[3].toFixed(1)} km³`;
+    tip.style.left = (e.clientX - rc.left) + 'px'; tip.hidden = false;
+  });
+  yr.addEventListener('pointerleave', () => { tip.hidden = true; });
+  window.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
+    if (e.code === 'Space') { e.preventDefault(); setPlaying(!S.playing); }
+    if (e.target.type === 'range') return;
+    if (e.key === 'ArrowLeft') { setPlaying(false); setYear(Math.round(S.target) - 1); }
+    if (e.key === 'ArrowRight') { setPlaying(false); setYear(Math.round(S.target) + 1); }
+  });
 }
 
 function resize() {
@@ -818,6 +1147,7 @@ function resize() {
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  if (MB) drawTimeline();
   if (ptsMesh) ptsMesh.material.uniforms.uScale.value = h * renderer.getPixelRatio() / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
 }
 
@@ -834,6 +1164,20 @@ function frame(now) {
     camera.position.y += Math.sin(Math.PI * e) * f.fromP.distanceTo(f.toP) * 0.12;
     if (k >= 1) S.fly = null;
   }
+  // time: playback, smooth year, ratios, smooth mode / depth changes
+  if (S.playing) {
+    S.target = Math.min(Y1, S.target + dt * 8);
+    if (S.target >= Y1) setPlaying(false);
+    S.year = S.target;
+  } else S.year += (S.target - S.year) * Math.min(1, dt * 6);
+  if (Math.abs(S.target - S.year) < 0.002) S.year = S.target;
+  updateRatios(S.year);
+  const model = S.mode === 'model';
+  carveU.value += ((model ? 1 : 0) - carveU.value) * Math.min(1, dt * 4);
+  iceOnU.value += ((model ? 1 : 0) - iceOnU.value) * Math.min(1, dt * 4);
+  shellOn.value = 1 - carveU.value;
+  const yr = Math.round(S.year);
+  if (yr !== S.shownYear) { S.shownYear = yr; renderYear(yr); } else drawCursor(yr);
   controls.update();
   // never let the camera dip into the relief
   const ground = surfaceY(lvE(camera.position.x), lvN(camera.position.z), -10) + 0.25;
@@ -850,7 +1194,8 @@ function frame(now) {
 // ------------------------------------------------------------------ init
 (async function init() {
   try {
-    const [manifest, terrainBuf, border, glaciers, cellBuf, mb] = await load();
+    const [manifest, terrainBuf, border, glaciers, cellBuf, mb, iceMeta, iceBuf] = await load();
+    MB = mb; ICE = iceMeta; iceCells = new Int16Array(iceBuf);
     T = manifest.terrain;
     thMeta = manifest.thickness;
     H = new Int16Array(terrainBuf);
@@ -871,18 +1216,21 @@ function frame(now) {
     $('src-pts').textContent = thMeta.points_total.toLocaleString('en-US');
     $('src-gl').textContent = thMeta.glaciers_with_measurements;
     resize();
+    buildIce();             // also fills Hice, needed by the terrain
     buildOverview(border);
     resize();
     drawRamp();
-    drawVolume(mb);
     wire();
+    setDataMode('model');
+    drawTimeline();
+    renderYear(Y1); S.shownYear = Y1;
     const v = homeView();
     controls.target.copy(v.target);
     camera.position.copy(viewFor(v.target, v.pos.distanceTo(v.target) * 1.5, 0.35, -0.35));
     goHome(2600);
     requestAnimationFrame(frame);
     $('loading').classList.add('done');
-    window.__map = { S, G, focusGlacier, setMode, goHome, camera, controls };
+    window.__map = { S, G, focusGlacier, setMode, goHome, camera, controls, setYear, setPlaying, setDataMode };
   } catch (err) {
     console.error(err);
     loadTxt.textContent = location.protocol === 'file:'

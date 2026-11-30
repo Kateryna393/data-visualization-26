@@ -33,6 +33,8 @@ P = dict(
     interp_radius_m=250,         # IDW only this close to a measured cell
     interp_power=2.0,
     terrain_margin_cells=3,
+    va_c=0.034,                  # volume-area scaling V = c A^gamma (km3, km2), Bahr et al. 1997
+    va_gamma=1.375,
 )
 LV03_TO_LV95 = (2_000_000.0, 1_000_000.0)
 
@@ -333,10 +335,12 @@ def parse_thickness_file(path):
                 unc = np.nan
             sgi = p[2].strip().replace('/', '-')
             year = p[0][:4]
-            d = out.setdefault(sgi, dict(x=[], y=[], t=[], u=[], years=set()))
+            d = out.setdefault(sgi, dict(x=[], y=[], t=[], u=[], yr=[], years=set()))
             d['x'].append(x); d['y'].append(y); d['t'].append(t); d['u'].append(unc)
             if year.isdigit() and not year.startswith('9999') and year != '0000':
-                d['years'].add(int(year))
+                d['years'].add(int(year)); d['yr'].append(int(year))
+            else:
+                d['yr'].append(-1)
     return src, out
 
 
@@ -347,8 +351,8 @@ def step_thickness(glaciers):
     for k, fp in enumerate(files):
         src, d = parse_thickness_file(fp)
         for sgi, v in d.items():
-            g = by_sgi.setdefault(sgi, dict(x=[], y=[], t=[], u=[], years=set(), sources=set(), files=[]))
-            for key in 'xytu':
+            g = by_sgi.setdefault(sgi, dict(x=[], y=[], t=[], u=[], yr=[], years=set(), sources=set(), files=[]))
+            for key in ('x', 'y', 't', 'u', 'yr'):
                 g[key] += v[key]
             g['years'] |= v['years']
             g['sources'].add(src)
@@ -393,8 +397,8 @@ def step_thickness(glaciers):
             by_location += 1
         else:
             matched += 1
-        a = assigned.setdefault(g['idx'], dict(x=[], y=[], t=[], u=[], years=set(), sources=set(), files=[], ids=set()))
-        for key in 'xytu':
+        a = assigned.setdefault(g['idx'], dict(x=[], y=[], t=[], u=[], yr=[], years=set(), sources=set(), files=[], ids=set()))
+        for key in ('x', 'y', 't', 'u', 'yr'):
             a[key] += v[key]
         a['years'] |= v['years']
         a['sources'] |= v['sources']
@@ -459,6 +463,7 @@ def step_thickness(glaciers):
             th_max=round(float(t.max()), 1),
             th_unc=round(float(un.mean()), 1) if len(un) else None,
             th_years=sorted(a['years']), th_sources=sorted(a['sources']),
+            th_year_median=(int(np.median([v for v in a['yr'] if v > 0])) if any(v > 0 for v in a['yr']) else None),
             th_ids=sorted(a['ids']), th_files=sorted(set(a['files'])),
             cov_measured=round(n_meas_in / inside_n, 4) if inside_n else 0,
             cov_interp=round(n_interp / inside_n, 4) if inside_n else 0,
@@ -478,7 +483,7 @@ def step_thickness(glaciers):
                 points_total=int(npts), glaciers_with_measurements=len(assigned),
                 unmatched_ids=sorted(unmatched))
     log('  thickness cells', len(arr), '| glaciers with data', len(assigned), '| max', tmax)
-    return stats, meta
+    return stats, meta, arr
 
 
 def step_glacier_geojson(glaciers, stats):
@@ -524,6 +529,163 @@ def step_massbalance():
         'columns': ['year', 'area_km2', 'massbalance_m_we_a', 'volume_km3', 'volume_change_pct'],
         'note': 'None in the source is written as null.', 'citation': cite, 'catchments': out})
     log('  mass balance catchments', len(out))
+    return out
+
+
+# ---------------------------------------------------------------- ice model
+# GLAMOS catchments <- SGI river-basin code (first 3 characters of the SGI id).
+# Checked against GLAMOS catchment areas 2023 (see README).
+CATCHMENTS = ['Switzerland', 'Aare', 'Alpenrhein', 'Bergell/Poschiavo', 'Inn', 'Linth', 'Reuss',
+              'Rhone', 'Saane', 'Tessin/Simplon', 'Thur']
+
+
+def catchment_of(sgi):
+    b, n = sgi[0], int(sgi[1:3])
+    if b == 'A':
+        if n < 20: return 'Alpenrhein'
+        if n < 30: return 'Thur'
+        if n == 50: return 'Linth'
+        if n == 51: return 'Reuss'
+        return 'Aare'
+    if b == 'B':
+        return 'Saane' if n == 16 else 'Rhone'
+    if b == 'C':
+        return 'Bergell/Poschiavo' if n >= 80 else 'Tessin/Simplon'
+    if b == 'E':
+        return 'Inn'
+    return 'Switzerland'
+
+
+def step_ice_model(glaciers, cellarr, mb, stats, ref_year=2023):
+    """Reference (2023) thickness on a 100 m grid for every glacier.
+    Where GLAMOS measured / interpolated cells exist they are used directly.
+    Elsewhere: volume-area scaling (V = c A^gamma) gives each glacier a mean
+    thickness, spread with a simple dome shape (thicker away from the margin).
+    One factor k scales the estimated part so the total equals the GLAMOS
+    national volume of the reference year. The browser then scales each cell
+    by the catchment volume ratio V(year) / V(ref_year)."""
+    C, C50 = 100, P['thickness_cell_m']
+    gx0, gy0 = 2_480_000, 1_070_000
+    c_va, gamma = P['va_c'], P['va_gamma']
+    # measured (0) / interpolated (2) 50 m cells -> 100 m cells
+    vol = {c: {r[0]: r[3] for r in rows if r[3] is not None} for c, rows in mb.items()}
+
+    def vseries(cat):
+        v = vol.get(cat, {})
+        return v if v.get(ref_year, 0) >= 0.01 else vol['Switzerland']
+
+    def to_ref(gi):
+        # measured thickness belongs to the survey year: bring it to ref_year
+        # with the catchment volume ratio V(ref) / V(survey)
+        st = stats.get(gi) or {}
+        y = st.get('th_year_median')
+        if not y: return 1.0
+        v = vseries(catchment_of(glaciers[gi]['sgi']))
+        y = min(max(y, min(v)), ref_year)
+        return v[ref_year] / v[y]
+    fac = {gi: to_ref(gi) for gi in stats}
+    data = {}
+    for ix, iy, tdm, info in cellarr:
+        kind = info & 3
+        if kind == 1:
+            continue
+        key = (ix // 2, iy // 2)
+        d = data.setdefault(key, [0.0, 0, False])
+        d[0] += tdm / 10 * fac.get(info >> 2, 1.0); d[1] += 1; d[2] |= (kind == 0)
+    owner = {}       # (ix, iy) -> (coverage, gi, dist_m)
+    for g in glaciers:
+        rings = ring_list(g['polys'])
+        allp = np.vstack(rings)
+        i0 = int(np.floor((allp[:, 0].min() - gx0) / C)) * 2
+        j0 = int(np.floor((allp[:, 1].min() - gy0) / C)) * 2
+        i1 = int(np.ceil((allp[:, 0].max() - gx0) / C)) * 2 + 1
+        j1 = int(np.ceil((allp[:, 1].max() - gy0) / C)) * 2 + 1
+        xs = gx0 + (np.arange(i0, i1 + 1) + .5) * C50
+        ys = gy0 + (np.arange(j0, j1 + 1) + .5) * C50
+        M = raster_evenodd(rings, xs, ys).astype(np.int16)
+        if M.shape[0] % 2: M = np.vstack([M, np.zeros((1, M.shape[1]), np.int16)])
+        if M.shape[1] % 2: M = np.hstack([M, np.zeros((M.shape[0], 1), np.int16)])
+        cov = M[0::2, 0::2] + M[1::2, 0::2] + M[0::2, 1::2] + M[1::2, 1::2]
+        keep = cov >= 2
+        if not keep.any():
+            keep = cov == cov.max()
+            if cov.max() == 0:   # tiny glacier: the cell holding its label point
+                lx, ly = g['loc'] if g['loc'] else allp.mean(0)
+                cov = np.zeros_like(cov); keep = np.zeros_like(cov, bool)
+                ci, cj = int((lx - gx0) // C) - i0 // 2, int((ly - gy0) // C) - j0 // 2
+                ci = min(max(ci, 0), cov.shape[1] - 1); cj = min(max(cj, 0), cov.shape[0] - 1)
+                keep[cj, ci] = True; cov[cj, ci] = 1
+        # distance to the margin in cells (4-neighbour erosion)
+        dist = np.zeros(keep.shape, np.float32)
+        cur = keep.copy(); step = 0
+        while cur.any():
+            step += 1
+            dist[cur] = step
+            pad = np.pad(cur, 1)
+            cur = cur & pad[:-2, 1:-1] & pad[2:, 1:-1] & pad[1:-1, :-2] & pad[1:-1, 2:]
+        jj, ii = np.nonzero(keep)
+        for a, b in zip(jj, ii):
+            key = (i0 // 2 + int(b), j0 // 2 + int(a))
+            c = int(cov[a, b])
+            if key not in owner or owner[key][0] < c:
+                owner[key] = (c, g['idx'], (float(dist[a, b]) - 0.5) * C)
+    # per glacier: cells, shape, V-A mean thickness
+    per = {}
+    for key, (c, gi, dm) in owner.items():
+        per.setdefault(gi, []).append((key, dm))
+    cells, est_vol, data_vol = [], 0.0, 0.0
+    gl_out = {}
+    for gi, lst in per.items():
+        g = glaciers[gi]
+        A = max(g['row'].get('area_km2') or 0.0, 1e-4)
+        hmean = c_va * A ** gamma / A * 1000.0          # m
+        dms = np.array([d for _, d in lst])
+        dmax = max(dms.max(), C / 2)
+        shape = np.sqrt(np.clip(dms / dmax, 0.05, 1))
+        shape /= shape.mean()
+        for (key, dm), s in zip(lst, shape):
+            d = data.get(key)
+            if d:
+                h, kind = d[0] / d[1], 0 if d[2] else 1
+                data_vol += h
+            else:
+                h, kind = hmean * s, 2
+                est_vol += h
+            cells.append([key[0], key[1], h, gi, kind])
+    cell_km2 = (C / 1000) ** 2
+    vref = next(r[3] for r in mb['Switzerland'] if r[0] == ref_year)
+    k = (vref - data_vol * cell_km2 / 1000) / (est_vol * cell_km2 / 1000)
+    log('  ice model: cells', len(cells), '| data-based vol', round(data_vol * cell_km2 / 1000, 2),
+        'km3 | V-A vol', round(est_vol * cell_km2 / 1000, 2), 'km3 | k', round(k, 3), '| target', vref)
+    cat_idx = {c: i for i, c in enumerate(CATCHMENTS)}
+    rec = []
+    for ix, iy, h, gi, kind in cells:
+        if kind == 2: h *= k
+        cat = cat_idx[catchment_of(glaciers[gi]['sgi'])]
+        o = gl_out.setdefault(gi, [cat, 0.0, 0.0, 0, 0])
+        o[1] += h * cell_km2 / 1000; o[2] = max(o[2], h); o[3] += 1; o[4] += kind < 2
+        rec.append((ix, iy, int(round(h * 10)), gi, kind | (cat << 2)))
+    arr = np.array(rec, dtype=np.int32)
+    assert arr[:, :3].max() < 32768 and arr[:, 3].max() < 32768
+    arr.astype('<i2').tofile(os.path.join(OUT, 'ice_model_100m_i16.bin'))
+    glist = []
+    for g in glaciers:
+        o = gl_out.get(g['idx'])
+        if o is None:
+            glist.append(None); continue
+        A = o[3] * cell_km2
+        glist.append([o[0], round(o[1], 5), round(o[1] / A * 1000, 1), round(o[2], 1), round(o[4] / o[3], 3)])
+    meta = dict(file='ice_model_100m_i16.bin', dtype='int16-le',
+                record='[ix, iy, ref_thickness_dm, glacier_index, kind | catchment << 2]',
+                kind='0 = cell holds GLAMOS measurements, 1 = GLAMOS-based interpolation, '
+                     '2 = volume-area estimate (dome shape), scaled by k',
+                grid_origin_lv95=[gx0, gy0], cell_m=C, ref_year=ref_year, cells=len(rec),
+                va_c=c_va, va_gamma=gamma, k=round(k, 4), ref_volume_km3=vref,
+                catchments=CATCHMENTS,
+                glaciers_columns=['catchment', 'ref_volume_km3', 'ref_mean_m', 'ref_max_m', 'data_share'],
+                glaciers=glist)
+    write_json('ice_model.json', meta)
+    return {k_: v for k_, v in meta.items() if k_ != 'glaciers'}
 
 
 def write_json(name, obj):
@@ -539,14 +701,16 @@ def main():
     log('boundary');   border = step_boundary()
     log('terrain');    terrain = step_terrain(border)
     log('glaciers');   glaciers = step_glaciers()
-    log('thickness');  stats, thick = step_thickness(glaciers)
+    log('thickness');  stats, thick, cellarr = step_thickness(glaciers)
     log('geojson');    step_glacier_geojson(glaciers, stats)
-    log('massbalance'); step_massbalance()
+    log('massbalance'); mb = step_massbalance()
+    log('ice model');  icem = step_ice_model(glaciers, cellarr, mb, stats)
     after = {os.path.relpath(p, ROOT): md5(p) for p in sources}
     assert before == after, 'a source file changed during processing!'
     write_json('manifest.json', dict(
         generated=time.strftime('%Y-%m-%d %H:%M'), crs='EPSG:2056 (CH1903+ / LV95), metres',
         params=P, terrain=terrain, thickness=thick,
+        ice_model=icem,
         files=dict(border='boundary.geojson', glaciers='glaciers_sgi2023.geojson',
                    massbalance='massbalance_swisswide.json'),
         sources_md5=before))

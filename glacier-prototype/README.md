@@ -1,45 +1,47 @@
 # Prototype Specification: Swiss Glaciers — DATA VISUALIZATION
 
-## NEW: real-data interactive map (`map.html`)
+## Main page: X-ray map of Swiss glacier ice, 1915–2026 (`index.html`)
 
-The first map built only from the real datasets in `data/`. No random positions, no invented thickness.
+Real data only: swisstopo relief and border, the 1,291 glaciers of SGI 2023, GLAMOS ice-thickness measurements and the GLAMOS national ice volume. The earlier demo dashboard with random values is kept in `archive/04-demo-dashboard/`. `map.html` now just forwards to `index.html`.
 
-**Run it:** Live Server → open `glacier-prototype/map.html` (or `python3 -m http.server` in `glacier-prototype/` → http://localhost:8000/map.html). It must run from a server: browsers block the data files when a page is opened as `file://`.
+**Run it:** Live Server → `glacier-prototype/index.html` (or `python3 -m http.server` in `glacier-prototype/` → http://localhost:8000). It needs a server: browsers block the data files on `file://`.
 
-| What you see | Where it comes from |
-|---|---|
-| Graphite relief of all of Switzerland (×1.5 height) | swisstopo **DHM200**, 200 m grid, masked to the border |
-| National border | swisstopo **swissBOUNDARIES3D 1.5** (Switzerland only) |
-| 1,291 glacier outlines, names, area, length, elevation | **SGI 2023** outlines + location points |
-| Thickness colour + bright dots = **measured** | **GLAMOS ice thickness 2020**: 1.47 million radar points on 235 glaciers, averaged into 50 m cells |
-| Softer colour field = **interpolated estimate** | inverse-distance estimate inside the 2023 outline, **only within 250 m of a measured cell** |
-| Hatched blue = **no thickness data** | the rest of every outline; nothing is guessed there |
-| Grey dots = measured, but now outside the 2023 outline | older surveys where the ice has since retreated |
-| Volume line, bottom right | **GLAMOS Swisswide mass balance 2026** (Switzerland, 1915–2026) |
+### Two ways to show the ice (switch bottom left)
+| Mode | What it shows | Status |
+|---|---|---|
+| **Ice through time** (default) | A translucent, glossy blue ice **surface** over the carved bedrock: a smooth mesh on a 100 m grid that rises or sinks with the year. The relief under the glaciers is cut down to the bedrock, so the ice sits *inside* the mountain. The colour follows how much light the ice absorbs (thicker = deeper blue). A faint turquoise layer up to the 1915 ice surface shows the ice that is gone. No outlines or contour lines are drawn on the ice in this mode. Thickness is drawn at the **same vertical scale as the relief** (no extra exaggeration). | **Modelled approximation**, labelled on the page and in the glacier panel |
+| **Measured thickness** | The GLAMOS radar measurements (dots), the interpolation within 250 m, hatched "no data" areas, older points outside today's outline. | Measured snapshot, surveys 1958–2019. Not changed by the slider |
 
-**Interaction:** 3D / 2D toggle · drag to rotate (3D) or pan (2D) · right-drag pans/turns · scroll zooms towards the cursor · hover shows the glacier name · click a glacier (or type its name in *Find a glacier*) to fly there. The info panel then shows its SGI facts and how much of its area is measured, interpolated or without data · **Reset view** (or key `R`) · `Esc` closes the panel · the legend items switch the layers on and off.
+### How the "ice through time" model works (no yearly thickness maps exist)
+1. **What the data allow:** GLAMOS thickness is one survey per glacier (1958–2019), not a yearly series. SGI outlines exist for 2023 only here. The only yearly series is the **GLAMOS Swisswide volume** (national + 10 catchments, 1915–2026).
+2. **Reference thickness 2023 (100 m grid):**
+   * cells with GLAMOS radar data: the measured / interpolated thickness, brought from the survey year to 2023 with the catchment volume ratio V(2023)/V(survey year);
+   * all other glacier cells: a volume–area estimate V = 0.034·A^1.375 (Bahr et al. 1997) per glacier, spread with a dome shape (thicker away from the margin);
+   * one factor (k = 0.46) scales the estimated part so the total equals the GLAMOS 2023 volume, **47.6 km³**.
+3. **Each year:** thickness of every cell × V_catchment(year) / V_catchment(2023). Catchments come from the SGI river-basin code (A1x Alpenrhein, A50 Linth, A51 Reuss, A54–56 Aare, B Rhone, B16 Saane, C0x–C5x Tessin/Simplon, C8x–C9x Bergell/Poschiavo, E Inn), checked against the GLAMOS catchment areas.
+4. **Limits:** outlines stay at 2023, so the larger glaciers of the past appear as thicker ice instead of wider ice. Every glacier in a catchment follows the same curve. This shows the national and regional trend, **not the history of one glacier**. The panel says so when you click a glacier.
+
+### Interface
+* **Timeline (bottom):** year slider 1915–2026 over the annual mass-balance bars (orange = loss, blue = gain) and the remaining-volume line; ▶ play / pause (also the space bar), ← → step one year. Bars after the selected year are dimmed.
+* **Right card:** remaining volume, loss since 1915 in km³ and %, that year's mass balance and glacier area (all GLAMOS), plus the lost ice as years of Swiss public water supply (×0.9 ice→water, 0.931 km³/year, SVGW 2022).
+* **Map:** 3D / 2D, rotate, pan, zoom, glacier search, click a glacier to fly there (shows modelled thickness and volume for the selected year), Reset view (`R`), `Esc` closes the panel.
 
 ### Data preparation (`tools/prepare_data.py`)
-Run `python3 tools/prepare_data.py` from `glacier-prototype/` (needs Python 3 + numpy + matplotlib; takes ~10 s). It **only reads** `data/` and writes `data-web/`. It checks an MD5 of every original before and after (recorded in `data-web/manifest.json`).
-
-- **One coordinate system:** CH1903+ / LV95 (EPSG:2056), metres. SGI, the border and the thickness files are already LV95. DHM200 is LV03 and is shifted by +2,000,000 / +1,000,000 m (the exact transformation differs by < 2 m, 1 % of a cell).
-- **Shapefiles → GeoJSON:** own small shapefile/dbf reader (no GDAL needed); rings grouped into polygons with holes; Douglas-Peucker simplification (glaciers 5 m, border 25 m); coordinates rounded to 1 m. The GeoJSON keeps LV95 coordinates and says so in its `crs` member.
-- **Terrain:** DHM200 cropped to Switzerland, outside-border cells set to no-data, saved as 16-bit integers (`terrain_200m_i16.bin`, 1748 × 1109 cells). The browser builds a 400 m mesh for the whole country and a 200 m patch around a selected glacier.
-- **Thickness:** all 270 files are parsed. Points are joined to SGI 2023 by SGI id (233 ids), or by location when the id changed (2). They are averaged into 50 m cells. Per glacier: point count, mean, max, uncertainty, survey years, sources and the share of the 2023 area that is measured / interpolated / without data. Saved as `thickness_cells_i16.bin` (record: x-cell, y-cell, thickness in dm, glacier-index·4 + kind).
-- **Mass balance:** CSV → JSON, "None" → null.
+Run `python3 tools/prepare_data.py` in `glacier-prototype/` (Python 3 + numpy + matplotlib, ~10 s). It only **reads** `data/` and writes `data-web/`, and checks an MD5 of every original before and after (stored in `data-web/manifest.json`).
+* One coordinate system: CH1903+ / LV95 (EPSG:2056). DHM200 (LV03) is shifted by +2,000,000 / +1,000,000 m (< 2 m from the exact transformation).
+* Shapefiles → simplified GeoJSON with an own reader (no GDAL). DHM200 → 16-bit grid masked to the border.
+* 270 thickness files → 1.47 million points → 50 m cells on 235 glaciers; per-glacier statistics and coverage.
+* Ice model → `ice_model_100m_i16.bin` (91,632 cells: x, y, reference thickness, glacier, kind + catchment) and `ice_model.json` (parameters, per-glacier modelled volume).
 
 ```
 glacier-prototype/
-├── map.html, css/map.css, js/realmap.js   real-data map (Three.js r184)
-├── lib/three/                             three.module.min.js, three.core.min.js, OrbitControls.js (MIT)
-├── tools/prepare_data.py                  data preparation (originals untouched)
-└── data-web/                              generated, browser-ready data
-    ├── terrain_200m_i16.bin   3.9 MB      ├── boundary.geojson          0.1 MB
-    ├── glaciers_sgi2023.geojson 4.1 MB    ├── thickness_cells_i16.bin   1.4 MB
-    ├── massbalance_swisswide.json         └── manifest.json  (CRS, parameters, source MD5s)
+├── index.html, css/map.css, js/realmap.js   main page (Three.js r184, no build step)
+├── map.html                                 forwards to index.html
+├── lib/three/                               three.module.min.js, three.core.min.js, OrbitControls.js (MIT)
+├── tools/prepare_data.py                    data preparation (originals untouched)
+├── data-web/                                generated browser data (terrain, border, glaciers, thickness, ice model, mass balance, manifest)
+└── archive/04-demo-dashboard/               previous dashboard with random demo values
 ```
-
-**Limits to know:** the 200 m relief is coarser than the glacier outlines, so small glaciers sit on a smoothed surface. The interpolation is a simple local estimate, not a glaciological ice-thickness model; most ice stays "no data" on purpose. Thickness surveys date from 1958 to 2019, the outlines from 2021–2024.
 
 ---
 
@@ -47,7 +49,7 @@ glacier-prototype/
 
 - **Project:** An X-ray map of Swiss glacier loss. The whole of Switzerland is drawn as a glowing point cloud. Remaining ice shines white-blue; ice lost since the comparison year glows turquoise like water. You can fly into a single glacier, switch between 3D and a 2D plan view, and move through the years.
 - **Technology:** plain HTML, CSS and JavaScript. The map is drawn with **raw WebGL** (no p5.js or three.js needed). **D3.js v7** (in `lib/`) is used for the timeline, charts, contours and projections. No build tools. Runs on Live Server and GitHub Pages.
-- **Data:** ⚠️ The dashboard (`index.html`) still uses **random demo values** (`js/demo-model.js`, fixed seed) so the visual design can be developed. They are labelled "Demo data · random values" on the page. Nothing here is a measurement yet.
+- **Data:** ⚠️ The earlier dashboard (now `archive/04-demo-dashboard/`) uses **random demo values** (`js/demo-model.js`, fixed seed) so the visual design can be developed. They are labelled "Demo data · random values" on the page. Nothing here is a measurement yet.
 
 ## How this specification is organized
 
@@ -58,6 +60,7 @@ glacier-prototype/
 Earlier versions are kept and still run:
 - `archive/01-the-unraveling/`: the light editorial strand version.
 - `archive/02-the-unseen-p5/`: the p5.js version (needs `lib/p5.min.js`; never tested).
+- `archive/04-demo-dashboard/`: the dashboard with random demo values (raw WebGL + D3). The sections below describe it.
 
 ---
 
