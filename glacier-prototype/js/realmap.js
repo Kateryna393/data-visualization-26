@@ -1,0 +1,892 @@
+// Real-data glacier map (Three.js).
+// Every input comes from ../data-web, produced by tools/prepare_data.py from
+// the original swisstopo / GLAMOS files. Coordinates: LV95 (EPSG:2056).
+// Scene units: 1 unit = 1 km; x = east, -z = north, y = elevation x VE.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/OrbitControls.js';
+
+const VE = 1.5;                       // vertical exaggeration
+const DATA = 'data-web/';
+const BG = new THREE.Color(0x03080b);
+const $ = (id) => document.getElementById(id);
+
+// thickness colour ramp (m) - dark thin ice -> bright thick ice
+const RAMP = [[0, '#14306e'], [80, '#1d58bb'], [180, '#2a9be9'], [300, '#6fd8ff'], [450, '#d9f8ff'], [600, '#ffffff']];
+const RAMP_MAX = 600;
+const rampRGB = RAMP.map(([v, c]) => [v, new THREE.Color(c)]);
+function rampColor(t, out = new THREE.Color()) {
+  if (t <= rampRGB[0][0]) return out.copy(rampRGB[0][1]);
+  for (let i = 1; i < rampRGB.length; i++) {
+    if (t <= rampRGB[i][0]) {
+      const [a, ca] = rampRGB[i - 1], [b, cb] = rampRGB[i];
+      return out.copy(ca).lerp(cb, (t - a) / (b - a));
+    }
+  }
+  return out.copy(rampRGB[rampRGB.length - 1][1]);
+}
+const css = (c, a = 1) => `rgba(${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)},${a})`;
+
+// ------------------------------------------------------------------ state
+const S = {
+  layers: { measured: true, interp: true, nodata: true, lost: true },
+  mode3d: true, selected: null, hover: null, fly: null, detail: null,
+};
+let T, E0, N0, H;          // terrain meta, scene origin (LV95), Int16 heights
+let G = [];                 // glaciers
+let cells;                  // Int16Array thickness cells
+let thMeta;
+
+// ------------------------------------------------------------------ loading
+const loadBar = $('load-bar'), loadTxt = $('load-txt');
+async function load() {
+  const steps = [
+    ['manifest.json', 'json', 'Reading manifest…'],
+    ['terrain_200m_i16.bin', 'buf', 'Loading DHM200 relief…'],
+    ['boundary.geojson', 'json', 'Loading national border…'],
+    ['glaciers_sgi2023.geojson', 'json', 'Loading SGI 2023 outlines…'],
+    ['thickness_cells_i16.bin', 'buf', 'Loading GLAMOS thickness…'],
+    ['massbalance_swisswide.json', 'json', 'Loading mass balance…'],
+  ];
+  const out = [];
+  for (let i = 0; i < steps.length; i++) {
+    const [f, kind, txt] = steps[i];
+    loadTxt.textContent = txt;
+    const r = await fetch(DATA + f);
+    if (!r.ok) throw new Error(f + ' ' + r.status);
+    out.push(kind === 'json' ? await r.json() : await r.arrayBuffer());
+    loadBar.style.width = ((i + 1) / steps.length * 100) + '%';
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ coordinates
+const sx = (E) => (E - E0) / 1000;
+const sz = (N) => (N0 - N) / 1000;
+const lvE = (x) => x * 1000 + E0;
+const lvN = (z) => N0 - z * 1000;
+
+function hRaw(c, r) {
+  if (c < 0 || r < 0 || c >= T.nx || r >= T.ny) return NaN;
+  const v = H[r * T.nx + c];
+  return v === -32768 ? NaN : v;
+}
+// bilinear terrain height in metres at LV95 E/N (NaN outside Switzerland)
+function heightAt(E, N) {
+  const fc = (E - T.x_first_centre) / T.cell_m, fr = (T.y_first_centre - N) / T.cell_m;
+  const c = Math.floor(fc), r = Math.floor(fr), dx = fc - c, dy = fr - r;
+  const a = hRaw(c, r), b = hRaw(c + 1, r), d = hRaw(c, r + 1), e = hRaw(c + 1, r + 1);
+  let s = 0, w = 0;
+  if (!isNaN(a)) { s += a * (1 - dx) * (1 - dy); w += (1 - dx) * (1 - dy); }
+  if (!isNaN(b)) { s += b * dx * (1 - dy); w += dx * (1 - dy); }
+  if (!isNaN(d)) { s += d * (1 - dx) * dy; w += (1 - dx) * dy; }
+  if (!isNaN(e)) { s += e * dx * dy; w += dx * dy; }
+  return w > 1e-6 ? s / w : NaN;
+}
+const ySc = (m) => m / 1000 * VE;
+// near the border the 200 m grid can end just inside the line: look around
+function heightNear(E, N) {
+  let h = heightAt(E, N);
+  if (!isNaN(h)) return h;
+  for (let r = 1; r <= 3 && isNaN(h); r++) {
+    let best = NaN;
+    for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
+      const v = heightAt(E + di * T.cell_m, N + dj * T.cell_m);
+      if (!isNaN(v) && !(v <= best)) best = v;
+    }
+    h = best;
+  }
+  return h;
+}
+function surfaceY(E, N, fallback = 0) {
+  const h = heightNear(E, N);
+  return isNaN(h) ? fallback : ySc(h);
+}
+
+// ------------------------------------------------------------------ renderer
+const canvas = $('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+renderer.setClearColor(0x000000, 0);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(34, 1, 0.05, 3000);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.screenSpacePanning = false;
+controls.minDistance = 2.5;
+controls.maxDistance = 900;
+controls.maxPolarAngle = 1.28;
+controls.zoomToCursor = true;
+controls.rotateSpeed = 0.6;
+
+// ------------------------------------------------------------------ shaders
+const terrainVS = /* glsl */`
+  varying vec3 vW; varying vec3 vN; varying float vH;
+  void main() {
+    vec4 w = modelMatrix * vec4(position, 1.0);
+    vW = w.xyz; vN = normal; vH = position.y;
+    gl_Position = projectionMatrix * viewMatrix * w;
+  }`;
+const terrainFS = /* glsl */`
+  uniform sampler2D uTex; uniform vec4 uB;      // x0, zNorth, x1, zSouth
+  uniform vec3 uFog; uniform vec2 uFogR; uniform float uVE; uniform float uTime; uniform float uScan;
+  varying vec3 vW; varying vec3 vN; varying float vH;
+  void main() {
+    vec3 n = normalize(vN);
+    float hm = vH / uVE * 1000.0;
+    vec3 L = normalize(vec3(-0.55, 0.62, -0.56));
+    float dif = max(dot(n, L), 0.0);
+    float sky = 0.5 + 0.5 * n.y;
+    float e = clamp((hm - 200.0) / 4200.0, 0.0, 1.0);
+    vec3 lo = vec3(0.030, 0.040, 0.047), hi = vec3(0.30, 0.335, 0.36);
+    vec3 base = mix(lo, hi, pow(e, 0.85));
+    vec3 col = base * (0.28 + 1.05 * dif) + vec3(0.010, 0.018, 0.024) * sky;
+    float slope = 1.0 - n.y;
+    col += vec3(0.05, 0.07, 0.08) * smoothstep(0.35, 0.8, slope) * dif;
+    // contours every 250 m, stronger every 1000 m
+    float f1 = abs(fract(hm / 250.0 + 0.5) - 0.5) * 250.0;
+    float f2 = abs(fract(hm / 1000.0 + 0.5) - 0.5) * 1000.0;
+    float w1 = fwidth(hm);
+    col += vec3(0.20, 0.32, 0.38) * (0.045 * (1.0 - smoothstep(0.0, w1 * 1.1, f1)) + 0.07 * (1.0 - smoothstep(0.0, w1 * 1.3, f2)));
+    // glaciers
+    vec2 uv = vec2((vW.x - uB.x) / (uB.z - uB.x), (uB.w - vW.z) / (uB.w - uB.y));
+    if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
+      vec4 g = texture2D(uTex, uv);
+      col = mix(col, g.rgb * (0.55 + 0.6 * dif), g.a * 0.82) + g.rgb * g.a * 0.22;
+    }
+    // slow scan band
+    float band = exp(-pow((vW.z - uScan) / (2.0 + uFogR.x * 0.02), 2.0));
+    col += vec3(0.012, 0.032, 0.04) * band;
+    float d = length(cameraPosition - vW);
+    float fog = smoothstep(uFogR.x, uFogR.y, d);
+    gl_FragColor = vec4(mix(col, uFog, fog), 1.0);
+  }`;
+
+const shellFS = /* glsl */`
+  uniform sampler2D uMask; uniform vec4 uB; uniform vec4 uCut; uniform float uOn;
+  uniform vec3 uFog; uniform vec2 uFogR;
+  varying vec3 vW; varying vec3 vN; varying float vH;
+  void main() {
+    if (vW.x > uCut.x && vW.x < uCut.z && vW.z > uCut.y && vW.z < uCut.w) discard;
+    vec2 uv = vec2((vW.x - uB.x) / (uB.z - uB.x), (uB.w - vW.z) / (uB.w - uB.y));
+    float m = texture2D(uMask, uv).r;
+    if (m < 0.03) discard;
+    vec3 v = normalize(cameraPosition - vW);
+    float fr = pow(1.0 - abs(dot(normalize(vN), v)), 3.0);
+    float a = m * min(0.30, 0.08 + 0.4 * fr) * uOn;
+    float d = length(cameraPosition - vW);
+    a *= 1.0 - smoothstep(uFogR.x, uFogR.y, d);
+    gl_FragColor = vec4(vec3(0.42, 0.82, 1.0) * a, a);
+  }`;
+const shellVS = /* glsl */`
+  uniform float uLift;
+  varying vec3 vW; varying vec3 vN; varying float vH;
+  void main() {
+    vec3 p = position + vec3(0.0, uLift, 0.0);
+    vec4 w = modelMatrix * vec4(p, 1.0);
+    vW = w.xyz; vN = normal; vH = position.y;
+    gl_Position = projectionMatrix * viewMatrix * w;
+  }`;
+
+const ptsVS = /* glsl */`
+  attribute vec3 color; attribute float kind;
+  uniform float uScale; uniform float uShowM; uniform float uShowL;
+  varying vec3 vC; varying float vA;
+  void main() {
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    float on = kind < 0.5 ? uShowM : uShowL;
+    gl_PointSize = on * clamp(uScale * 0.055 / -mv.z, 2.0, 10.0);
+    vC = color; vA = kind < 0.5 ? 1.0 : 0.55;
+    gl_Position = projectionMatrix * mv;
+  }`;
+const ptsFS = /* glsl */`
+  uniform vec3 uFog; uniform vec2 uFogR;
+  varying vec3 vC; varying float vA;
+  void main() {
+    vec2 q = gl_PointCoord - 0.5;
+    float r = length(q);
+    if (r > 0.5) discard;
+    float a = smoothstep(0.5, 0.15, r) * vA;
+    gl_FragColor = vec4(vC * a, a);
+  }`;
+
+// ------------------------------------------------------------------ terrain mesh
+function buildTerrain(c0, r0, c1, r1, step) {
+  const cols = Math.floor((c1 - c0) / step) + 1, rows = Math.floor((r1 - r0) / step) + 1;
+  const pos = new Float32Array(cols * rows * 3), nor = new Float32Array(cols * rows * 3);
+  const valid = new Uint8Array(cols * rows);
+  const cs = T.cell_m;
+  for (let j = 0; j < rows; j++) {
+    const r = r0 + j * step;
+    for (let i = 0; i < cols; i++) {
+      const c = c0 + i * step, k = j * cols + i;
+      let h = hRaw(c, r);
+      const E = T.x_first_centre + c * cs, N = T.y_first_centre - r * cs;
+      valid[k] = isNaN(h) ? 0 : 1;
+      if (isNaN(h)) h = 0;
+      pos[k * 3] = sx(E); pos[k * 3 + 1] = ySc(h); pos[k * 3 + 2] = sz(N);
+      const s = Math.max(1, step >> 1);
+      const hl = hRaw(c - s, r), hr = hRaw(c + s, r), hu = hRaw(c, r - s), hd = hRaw(c, r + s);
+      const gx = ((isNaN(hr) ? h : hr) - (isNaN(hl) ? h : hl)) / (2 * s * cs) * VE;
+      const gn = ((isNaN(hu) ? h : hu) - (isNaN(hd) ? h : hd)) / (2 * s * cs) * VE;  // dh/dN
+      // y = f(x, z); z = -N  ->  normal = (-fx, 1, -fz) = (-gx, 1, gn)
+      const l = Math.hypot(gx, 1, gn);
+      nor[k * 3] = -gx / l; nor[k * 3 + 1] = 1 / l; nor[k * 3 + 2] = gn / l;
+    }
+  }
+  const idx = [];
+  for (let j = 0; j < rows - 1; j++) for (let i = 0; i < cols - 1; i++) {
+    const a = j * cols + i, b = a + 1, c = a + cols, d = c + 1;
+    const n = valid[a] + valid[b] + valid[c] + valid[d];
+    if (n === 4) idx.push(a, c, b, b, c, d);
+    else if (n === 3) {
+      if (!valid[a]) idx.push(b, c, d); else if (!valid[b]) idx.push(a, c, d);
+      else if (!valid[c]) idx.push(a, d, b); else idx.push(a, c, b);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  g.setIndex(pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
+  g.computeBoundingSphere();
+  return g;
+}
+
+const fogU = { value: BG.clone() }, fogR = { value: new THREE.Vector2(400, 900) };
+const timeU = { value: 0 }, scanU = { value: 0 };
+function terrainMaterial(tex, bounds, offset = false) {
+  return new THREE.ShaderMaterial({
+    vertexShader: terrainVS, fragmentShader: terrainFS,
+    uniforms: { uTex: { value: tex }, uB: { value: bounds }, uFog: fogU, uFogR: fogR, uVE: { value: VE }, uTime: timeU, uScan: scanU },
+    polygonOffset: offset, polygonOffsetFactor: offset ? -2 : 0, polygonOffsetUnits: offset ? -4 : 0,
+  });
+}
+function shellMaterial(mask, bounds, cut) {
+  return new THREE.ShaderMaterial({
+    vertexShader: shellVS, fragmentShader: shellFS, transparent: true, depthWrite: false,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    uniforms: { uMask: { value: mask }, uB: { value: bounds }, uCut: { value: cut }, uOn: shellOn,
+      uLift: { value: 0.05 }, uFog: fogU, uFogR: fogR },
+  });
+}
+const shellOn = { value: 1 };
+
+// ------------------------------------------------------------------ glacier painting
+// One routine paints glaciers into any canvas window (overview or detail).
+function hatchPattern(ctx, sp) {
+  const c = document.createElement('canvas');
+  c.width = c.height = sp;
+  const x = c.getContext('2d');
+  x.strokeStyle = 'rgba(165,215,255,0.32)';
+  x.lineWidth = Math.max(1, sp / 7);
+  x.beginPath(); x.moveTo(0, sp); x.lineTo(sp, 0); x.moveTo(-sp, sp); x.lineTo(sp, -sp); x.moveTo(0, 2 * sp); x.lineTo(2 * sp, 0); x.stroke();
+  return ctx.createPattern(c, 'repeat');
+}
+function pathFor(ctx, g, X, Y) {
+  ctx.beginPath();
+  for (const poly of g.coords) for (const ring of poly) {
+    for (let i = 0; i < ring.length; i++) {
+      const p = ring[i];
+      i ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1]));
+    }
+    ctx.closePath();
+  }
+}
+function paintWindow(win, W, Hh, opts) {
+  // win: {E0, E1, N0, N1} (LV95) ; returns {color, mask} canvases
+  const mpp = (win.E1 - win.E0) / W;
+  const X = (E) => (E - win.E0) / mpp, Y = (N) => (win.N1 - N) / mpp;
+  const color = document.createElement('canvas'); color.width = W; color.height = Hh;
+  const mask = document.createElement('canvas'); mask.width = opts.maskW; mask.height = Math.round(opts.maskW * Hh / W);
+  const ctx = color.getContext('2d'), mctx = mask.getContext('2d');
+  const inWin = (g) => g.bb[2] > win.E0 && g.bb[0] < win.E1 && g.bb[3] > win.N0 && g.bb[1] < win.N1;
+  const list = G.filter(inWin);
+  // 1) base for every glacier (= "no thickness data" unless covered below)
+  const hatch = hatchPattern(ctx, opts.hatch);
+  for (const g of list) {
+    pathFor(ctx, g, X, Y);
+    ctx.fillStyle = S.layers.nodata ? 'rgba(55,120,205,0.26)' : 'rgba(55,120,205,0.08)';
+    ctx.fill('evenodd');
+    if (S.layers.nodata) { ctx.fillStyle = hatch; ctx.fill('evenodd'); }
+  }
+  // 2) thickness field (interpolated + measured cells), clipped to outlines
+  const fld = document.createElement('canvas'); fld.width = W; fld.height = Hh;
+  const f = fld.getContext('2d');
+  const C = thMeta.cell_m, [gx0, gy0] = thMeta.grid_origin_lv95;
+  const col = new THREE.Color();
+  const csz = Math.max(1, C / mpp + 0.6);
+  for (let pass = 0; pass < 2; pass++) {       // pass 0 interpolated, 1 measured
+    if (pass === 0 && !S.layers.interp) continue;
+    if (pass === 1 && !S.layers.measured) continue;
+    for (let k = 0; k < cells.length; k += 4) {
+      const kind = cells[k + 3] & 3;
+      if (pass === 0 ? kind !== 2 : kind !== 0) continue;
+      const E = gx0 + cells[k] * C, N = gy0 + (cells[k + 1] + 1) * C;
+      if (E < win.E0 - C || E > win.E1 || N < win.N0 || N > win.N1 + C) continue;
+      rampColor(cells[k + 2] / 10, col);
+      f.fillStyle = css(col, pass === 0 ? 0.62 : 1);
+      f.fillRect(X(E), Y(N), csz, csz);
+    }
+    if (pass === 0 && opts.blur) {           // soften the interpolated field a little
+      const tmp = document.createElement('canvas'); tmp.width = W; tmp.height = Hh;
+      const t = tmp.getContext('2d'); t.filter = `blur(${opts.blur}px)`; t.drawImage(fld, 0, 0);
+      f.clearRect(0, 0, W, Hh); f.drawImage(tmp, 0, 0);
+    }
+  }
+  // clip the field to the union of all outlines (one mask, one composite)
+  const clip = document.createElement('canvas'); clip.width = W; clip.height = Hh;
+  const cx = clip.getContext('2d'); cx.fillStyle = '#fff';
+  for (const g of list) { pathFor(cx, g, X, Y); cx.fill('evenodd'); }
+  f.globalCompositeOperation = 'destination-in';
+  f.drawImage(clip, 0, 0);
+  ctx.drawImage(fld, 0, 0);
+  // 3) outlines
+  ctx.lineWidth = opts.line;
+  ctx.strokeStyle = 'rgba(150,225,255,0.95)';
+  for (const g of list) { pathFor(ctx, g, X, Y); ctx.stroke(); }
+  // mask for the translucent ice layer
+  const ms = mask.width / W;
+  mctx.fillStyle = '#fff';
+  for (const g of list) { pathFor(mctx, g, (E) => X(E) * ms, (N) => Y(N) * ms); mctx.fill('evenodd'); }
+  return { color, mask };
+}
+function canvasTex(c) {
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.NoColorSpace;
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  return t;
+}
+const boundsOf = (win) => new THREE.Vector4(sx(win.E0), sz(win.N1), sx(win.E1), sz(win.N0));
+
+// ------------------------------------------------------------------ build scene
+let overview = {}, ptsMesh, outlineLines, borderLines;
+
+function buildOverview(border) {
+  // glacier window: all glaciers + margin
+  const e0 = Math.min(...G.map((g) => g.bb[0])) - 800, e1 = Math.max(...G.map((g) => g.bb[2])) + 800;
+  const n0 = Math.min(...G.map((g) => g.bb[1])) - 800, n1 = Math.max(...G.map((g) => g.bb[3])) + 800;
+  const W = Math.min(4096, renderer.capabilities.maxTextureSize);
+  const Hh = Math.round(W * (n1 - n0) / (e1 - e0));
+  overview.win = { E0: e0, E1: e1, N0: n0, N1: n0 + Hh * (e1 - e0) / W };
+  overview.W = W; overview.H = Hh;
+  paintOverview();
+  const geo = buildTerrain(0, 0, T.nx - 1, T.ny - 1, 2);
+  overview.terrain = new THREE.Mesh(geo, terrainMaterial(overview.tex, boundsOf(overview.win)));
+  scene.add(overview.terrain);
+  // ice layer: same grid, only where glaciers exist (cells in glacier window)
+  const shellGeo = geo.clone();
+  const pos = geo.attributes.position.array, ix = geo.index.array, keep = [];
+  const b = boundsOf(overview.win);
+  for (let i = 0; i < ix.length; i += 3) {
+    const a = ix[i] * 3;
+    const x = pos[a], z = pos[a + 2];
+    if (x < b.x || x > b.z || z < b.y || z > b.w) continue;
+    const u = (x - b.x) / (b.z - b.x), v = (z - b.y) / (b.w - b.y);
+    const m = overview.coarse[Math.min(overview.coarseH - 1, Math.floor(v * overview.coarseH)) * overview.coarseW + Math.min(overview.coarseW - 1, Math.floor(u * overview.coarseW))];
+    if (m) keep.push(ix[i], ix[i + 1], ix[i + 2]);
+  }
+  shellGeo.setIndex(new THREE.Uint32BufferAttribute(keep, 1));
+  overview.cut = new THREE.Vector4(1e9, 1e9, -1e9, -1e9);
+  overview.shell = new THREE.Mesh(shellGeo, shellMaterial(overview.maskTex, b, overview.cut));
+  overview.shell.renderOrder = 2;
+  scene.add(overview.shell);
+
+  // national border, draped + flat copy as "scan bed"
+  const seg = [], flat = [];
+  for (const poly of border.features[0].geometry.coordinates) for (const ring of poly) {
+    const pts = densify(ring, 300);
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [e1_, n1_] = pts[i], [e2, n2] = pts[i + 1];
+      seg.push(sx(e1_), surfaceY(e1_, n1_) + 0.03, sz(n1_), sx(e2), surfaceY(e2, n2) + 0.03, sz(n2));
+      flat.push(sx(e1_), -0.5, sz(n1_), sx(e2), -0.5, sz(n2));
+    }
+  }
+  borderLines = lines(seg, 0xbcd6e0, 0.55);
+  scene.add(borderLines);
+  scene.add(lines(flat, 0x5b7a88, 0.25));
+  // base grid (10 km)
+  const grid = [];
+  const ex0 = Math.floor(sx(T.x_first_centre) / 10) * 10, ex1 = Math.ceil(sx(T.x_first_centre + T.nx * T.cell_m) / 10) * 10;
+  const ez0 = Math.floor(sz(T.y_first_centre) / 10) * 10, ez1 = Math.ceil(sz(T.y_first_centre - T.ny * T.cell_m) / 10) * 10;
+  for (let x = ex0; x <= ex1; x += 10) grid.push(x, -0.52, ez0, x, -0.52, ez1);
+  for (let z = ez0; z <= ez1; z += 10) grid.push(ex0, -0.52, z, ex1, -0.52, z);
+  scene.add(lines(grid, 0x2c4450, 0.18));
+
+  buildPoints();
+}
+
+function paintOverview() {
+  const { color, mask } = paintWindow(overview.win, overview.W, overview.H, { maskW: 2048, hatch: 5, line: 1, blur: 0 });
+  if (overview.tex) { overview.tex.image = color; overview.tex.needsUpdate = true; }
+  else overview.tex = canvasTex(color);
+  if (!overview.maskTex) {
+    overview.maskTex = canvasTex(mask);
+    // coarse occupancy grid for selecting the ice-layer triangles (dilated by 1)
+    const cw = 512, ch = Math.round(cw * mask.height / mask.width);
+    const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+    const x = c.getContext('2d'); x.drawImage(mask, 0, 0, cw, ch);
+    const d = x.getImageData(0, 0, cw, ch).data, occ = new Uint8Array(cw * ch);
+    for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
+      if (d[(j * cw + i) * 4] > 0) for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+        const jj = j + dj, ii = i + di;
+        if (jj >= 0 && ii >= 0 && jj < ch && ii < cw) occ[jj * cw + ii] = 1;
+      }
+    }
+    overview.coarse = occ; overview.coarseW = cw; overview.coarseH = ch;
+  }
+}
+
+function densify(ring, maxStep) {
+  const out = [];
+  for (let i = 0; i < ring.length - 1; i++) {
+    const [a, b] = ring[i], [c, d] = ring[i + 1];
+    const n = Math.max(1, Math.ceil(Math.hypot(c - a, d - b) / maxStep));
+    for (let k = 0; k < n; k++) out.push([a + (c - a) * k / n, b + (d - b) * k / n]);
+  }
+  out.push(ring[ring.length - 1]);
+  return out;
+}
+function lines(arr, color, opacity) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+  return new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
+}
+
+function buildPoints() {
+  const C = thMeta.cell_m, [gx0, gy0] = thMeta.grid_origin_lv95;
+  const p = [], c = [], k = [];
+  const col = new THREE.Color(), lost = new THREE.Color(0x8d99ab);
+  for (let i = 0; i < cells.length; i += 4) {
+    const kind = cells[i + 3] & 3;
+    if (kind === 2) continue;
+    const E = gx0 + (cells[i] + 0.5) * C, N = gy0 + (cells[i + 1] + 0.5) * C;
+    const y = surfaceY(E, N, NaN);
+    if (isNaN(y)) continue;
+    p.push(sx(E), y + 0.055, sz(N));
+    if (kind === 0) rampColor(cells[i + 2] / 10, col); else col.copy(lost);
+    c.push(col.r, col.g, col.b);
+    k.push(kind);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+  g.setAttribute('kind', new THREE.Float32BufferAttribute(k, 1));
+  ptsMesh = new THREE.Points(g, new THREE.ShaderMaterial({
+    vertexShader: ptsVS, fragmentShader: ptsFS, transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: { uScale: { value: 800 }, uShowM: { value: 1 }, uShowL: { value: 1 }, uFog: fogU, uFogR: fogR },
+  }));
+  ptsMesh.renderOrder = 3;
+  scene.add(ptsMesh);
+}
+
+// detail patch at full 200 m resolution with a sharp local texture
+function buildDetail(g) {
+  clearDetail();
+  const w = g.bb[2] - g.bb[0], h = g.bb[3] - g.bb[1];
+  const m = Math.max(4500, 0.7 * Math.max(w, h));
+  let win = { E0: g.bb[0] - m, E1: g.bb[2] + m, N0: g.bb[1] - m, N1: g.bb[3] + m };
+  const side = Math.max(win.E1 - win.E0, win.N1 - win.N0);
+  const ce = (win.E0 + win.E1) / 2, cn = (win.N0 + win.N1) / 2;
+  win = { E0: ce - side / 2, E1: ce + side / 2, N0: cn - side / 2, N1: cn + side / 2 };
+  const px = 2048;
+  const { color, mask } = paintWindow(win, px, px, { maskW: 1024, hatch: 9, line: 1.6, blur: 1.5 });
+  const tex = canvasTex(color), mtex = canvasTex(mask);
+  const c0 = Math.max(0, Math.floor((win.E0 - T.x_first_centre) / T.cell_m));
+  const c1 = Math.min(T.nx - 1, Math.ceil((win.E1 - T.x_first_centre) / T.cell_m));
+  const r0 = Math.max(0, Math.floor((T.y_first_centre - win.N1) / T.cell_m));
+  const r1 = Math.min(T.ny - 1, Math.ceil((T.y_first_centre - win.N0) / T.cell_m));
+  const geo = buildTerrain(c0, r0, c1, r1, 1);
+  const b = boundsOf(win);
+  const mesh = new THREE.Mesh(geo, terrainMaterial(tex, b, true));
+  const inner = new THREE.Vector4(b.x + 0.4, b.y + 0.4, b.z - 0.4, b.w - 0.4);
+  const shell = new THREE.Mesh(geo, shellMaterial(mtex, b, new THREE.Vector4(1e9, 1e9, -1e9, -1e9)));
+  shell.material.uniforms.uLift.value = 0.035;
+  shell.renderOrder = 2;
+  overview.cut.copy(inner);
+  scene.add(mesh, shell);
+  S.detail = { mesh, shell, tex, mtex, g };
+}
+function clearDetail() {
+  if (!S.detail) return;
+  const d = S.detail;
+  scene.remove(d.mesh, d.shell);
+  d.mesh.geometry.dispose(); d.mesh.material.dispose(); d.shell.material.dispose();
+  d.tex.dispose(); d.mtex.dispose();
+  overview.cut.set(1e9, 1e9, -1e9, -1e9);
+  S.detail = null;
+}
+
+// highlight outline for hover / selection
+let hoverLine = null, selLine = null;
+function outlineOf(g, color, opacity, lift) {
+  const arr = [];
+  for (const poly of g.coords) for (const ring of poly) {
+    const pts = densify(ring, 60);
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [a, b] = pts[i], [c, d] = pts[i + 1];
+      arr.push(sx(a), surfaceY(a, b) + lift, sz(b), sx(c), surfaceY(c, d) + lift, sz(d));
+    }
+  }
+  const l = lines(arr, color, opacity);
+  l.renderOrder = 4;
+  l.material.depthTest = false;
+  return l;
+}
+function setHover(g) {
+  if (S.hover === g) return;
+  S.hover = g;
+  if (hoverLine) { scene.remove(hoverLine); hoverLine.geometry.dispose(); hoverLine = null; }
+  if (g && g !== S.selected) { hoverLine = outlineOf(g, 0xffffff, 0.75, 0.07); scene.add(hoverLine); }
+  canvas.style.cursor = g ? 'pointer' : '';
+}
+
+// ------------------------------------------------------------------ picking
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function pickGround(clientX, clientY) {
+  const r = canvas.getBoundingClientRect();
+  ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const o = ray.ray.origin, d = ray.ray.direction;
+  const top = ySc(T.z_max) + 0.1;
+  let t = 0;
+  if (o.y > top) { if (d.y >= 0) return null; t = (o.y - top) / -d.y; }
+  const stepBase = Math.max(0.05, controls.getDistance() / 900);
+  let prev = t;
+  for (let i = 0; i < 6000; i++) {
+    const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t;
+    if (y < -0.2) return null;
+    const h = heightAt(lvE(x), lvN(z));
+    if (!isNaN(h) && y <= ySc(h)) {
+      let a = prev, b = t;                      // refine
+      for (let k = 0; k < 14; k++) {
+        const m = (a + b) / 2, hm = heightAt(lvE(o.x + d.x * m), lvN(o.z + d.z * m));
+        if (!isNaN(hm) && o.y + d.y * m <= ySc(hm)) b = m; else a = m;
+      }
+      return { E: lvE(o.x + d.x * b), N: lvN(o.z + d.z * b) };
+    }
+    prev = t;
+    t += stepBase * (1 + t * 0.002);
+  }
+  return null;
+}
+function inRing(ring, E, N) {
+  let ins = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > N) !== (yj > N) && E < (xj - xi) * (N - yi) / (yj - yi) + xi) ins = !ins;
+  }
+  return ins;
+}
+function glacierAt(E, N) {
+  for (const g of G) {
+    if (E < g.bb[0] || E > g.bb[2] || N < g.bb[1] || N > g.bb[3]) continue;
+    let ins = false;
+    for (const poly of g.coords) for (const ring of poly) if (inRing(ring, E, N)) ins = !ins;
+    if (ins) return g;
+  }
+  // tolerance for tiny glaciers at small scales: nearest label within a few pixels
+  const tol = controls.getDistance() * 6;      // metres
+  let best = null, bd = tol;
+  for (const g of G) {
+    const [le, ln] = g.label;
+    const dd = Math.hypot(le - E, ln - N);
+    if (dd < bd) { bd = dd; best = g; }
+  }
+  return best;
+}
+
+// ------------------------------------------------------------------ camera moves
+const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+function flyTo(target, position, ms = 1700) {
+  S.fly = { t0: performance.now(), ms, fromT: controls.target.clone(), fromP: camera.position.clone(), toT: target, toP: position };
+}
+function viewFor(center, dist, polar, azimuth) {
+  const p = new THREE.Vector3().setFromSphericalCoords(dist, polar, azimuth).add(center);
+  return p;
+}
+function homeView() {
+  const wKm = T.nx * T.cell_m / 1000, hKm = T.ny * T.cell_m / 1000;
+  const vf = THREE.MathUtils.degToRad(camera.fov), hf = 2 * Math.atan(Math.tan(vf / 2) * camera.aspect);
+  const target = new THREE.Vector3(-6, 0.8, S.mode3d ? 10 : 6);
+  const dist = Math.max((wKm * 0.6) / Math.tan(hf / 2), (hKm * (S.mode3d ? 0.42 : 0.6)) / Math.tan(vf / 2));
+  const polar = S.mode3d ? 0.86 : 0.0001;
+  return { target, pos: viewFor(target, dist, polar, 0) };
+}
+function goHome(ms = 1700) {
+  const v = homeView();
+  flyTo(v.target, v.pos, ms);
+}
+function focusGlacier(g, fromSearch = false) {
+  S.selected = g;
+  setHover(null);
+  if (selLine) { scene.remove(selLine); selLine.geometry.dispose(); }
+  selLine = outlineOf(g, 0xffffff, 1, 0.08);
+  scene.add(selLine);
+  buildDetail(g);
+  const ce = (g.bb[0] + g.bb[2]) / 2, cn = (g.bb[1] + g.bb[3]) / 2;
+  const size = Math.max(g.bb[2] - g.bb[0], g.bb[3] - g.bb[1]) / 1000;
+  const target = new THREE.Vector3(sx(ce), surfaceY(ce, cn, ySc(g.p.masl_med || 2500)), sz(cn));
+  const dist = Math.max(4, size * 2.6);
+  const sph = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+  const polar = S.mode3d ? 0.72 : 0.0001;
+  const pos = viewFor(target, dist, polar, S.mode3d ? sph.theta : 0);
+  pos.y = Math.max(pos.y, surfaceY(lvE(pos.x), lvN(pos.z), 0) + 1.2);
+  flyTo(target, pos, fromSearch ? 2000 : 1700);
+  showInfo(g);
+}
+function clearSelection() {
+  S.selected = null;
+  if (selLine) { scene.remove(selLine); selLine.geometry.dispose(); selLine = null; }
+  clearDetail();
+  $('info').hidden = true;
+}
+
+function setMode(is3d) {
+  S.mode3d = is3d;
+  $('v3d').classList.toggle('on', is3d); $('v2d').classList.toggle('on', !is3d);
+  $('v3d').setAttribute('aria-pressed', is3d); $('v2d').setAttribute('aria-pressed', !is3d);
+  controls.minPolarAngle = 0;
+  controls.maxPolarAngle = is3d ? 1.28 : 0.0001;
+  controls.enableRotate = true;
+  controls.mouseButtons.LEFT = is3d ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN;
+  controls.mouseButtons.RIGHT = is3d ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
+  controls.touches.ONE = is3d ? THREE.TOUCH.ROTATE : THREE.TOUCH.PAN;
+  const t = controls.target.clone();
+  const dist = camera.position.distanceTo(t);
+  const sph = new THREE.Spherical().setFromVector3(camera.position.clone().sub(t));
+  flyTo(t, viewFor(t, dist, is3d ? 0.9 : 0.0001, is3d ? sph.theta : 0), 1100);
+  document.querySelector('.hint').textContent = is3d
+    ? 'Drag to rotate · right-drag to pan · scroll to zoom · click a glacier'
+    : 'Drag to pan · right-drag to turn · scroll to zoom · click a glacier';
+}
+
+// ------------------------------------------------------------------ UI
+const fmt = (v, d = 0) => (v == null ? '–' : Number(v).toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d }));
+function showInfo(g) {
+  const p = g.p, t = p.thickness;
+  $('i-id').textContent = `SGI ${p.sgi}`;
+  $('i-name').textContent = p.name || 'Unnamed glacier';
+  $('i-facts').innerHTML = [
+    ['Area', `${fmt(p.area_km2, p.area_km2 < 1 ? 2 : 1)} <small>km²</small>`],
+    ['Length', p.length_km != null ? `${fmt(p.length_km, 1)} <small>km</small>` : '–'],
+    ['Elevation', `${fmt(p.masl_min)}–${fmt(p.masl_max)} <small>m</small>`],
+    ['Outline from', `${p.year_acq ?? '–'} <small>imagery</small>`],
+  ].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+  let h = '<p class="lh">Ice thickness</p>';
+  if (!t) {
+    h += `<p class="note none">No thickness measurements exist for this glacier in the GLAMOS 2020 dataset. The map shows its outline only and does not guess a thickness.</p>`;
+  } else {
+    const m = t.cov_measured * 100, i = t.cov_interp * 100, n = t.cov_none * 100;
+    h += `<div class="row"><div><span class="big">${fmt(t.th_max)}</span> m<small>max. measured</small></div>
+          <div><span class="big">${fmt(t.th_mean)}</span> m<small>mean of points</small></div></div>
+          <div class="cov" title="Share of the 2023 outline area"><i class="c1" style="width:${m}%"></i><i class="c2" style="width:${i}%"></i><i class="c3" style="width:${n}%"></i></div>
+          <div class="cov-k"><span>measured ${fmt(m)}%</span><span>interpolated ${fmt(i)}%</span><span>no data ${fmt(n)}%</span></div>
+          <p class="note">${fmt(t.th_points)} radar points (≈ ±${fmt(t.th_unc ?? 0)} m) · surveys ${t.th_years.length ? t.th_years.join(', ') : 'year not given'} · ${t.th_sources.join(', ')}</p>`;
+    if (t.th_cells_outside_2023 > 0) h += `<p class="note">${fmt(t.th_cells_outside_2023)} measured cells now lie outside the 2023 outline (grey dots).</p>`;
+  }
+  $('i-th').innerHTML = h;
+  $('info').hidden = false;
+}
+
+function drawRamp() {
+  const c = $('ramp'), x = c.getContext('2d');
+  const col = new THREE.Color();
+  for (let i = 0; i < c.width; i++) {
+    rampColor(i / (c.width - 1) * RAMP_MAX, col);
+    x.fillStyle = css(col); x.fillRect(i, 0, 1, c.height);
+  }
+  const ax = $('ramp-ax');
+  ax.innerHTML = [0, 150, 300, 450, 600].map((v) => `<span style="left:${v / RAMP_MAX * 100}%">${v === 600 ? '600+' : v}</span>`).join('');
+}
+
+function drawVolume(mb) {
+  const rows = mb.catchments.Switzerland.filter((r) => r[3] != null);
+  const y0 = rows[0][0], y1 = rows[rows.length - 1][0];
+  const vmax = Math.max(...rows.map((r) => r[3]));
+  const X = (y) => (y - y0) / (y1 - y0) * 220, Y = (v) => 52 - v / vmax * 48;
+  const d = rows.map((r, i) => `${i ? 'L' : 'M'}${X(r[0]).toFixed(1)},${Y(r[3]).toFixed(1)}`).join('');
+  $('vol').innerHTML = `<path d="${d}L220,54L0,54Z" fill="rgba(111,214,255,.10)"/><path d="${d}" fill="none" stroke="#6fd6ff" stroke-width="1.2" vector-effect="non-scaling-stroke"/>
+    <circle cx="${X(y1)}" cy="${Y(rows[rows.length - 1][3])}" r="2.4" fill="#fff"/>`;
+  const a = rows[0], b = rows[rows.length - 1];
+  $('vol-cap').innerHTML = `<b>${fmt(a[3], 1)} km³</b> in ${a[0]} → <b>${fmt(b[3], 1)} km³</b> in ${b[0]} (−${fmt((1 - b[3] / a[3]) * 100)}%)`;
+}
+
+// labels for the largest glaciers (greedy, no overlaps)
+const labelEls = new Map();
+const v3 = new THREE.Vector3();
+function updateLabels() {
+  const W = canvas.clientWidth, Hh = canvas.clientHeight;
+  const dist = controls.getDistance();
+  const minArea = dist > 250 ? 15 : dist > 120 ? 4 : dist > 40 ? 1.5 : 0.6;
+  const blocks = ['info', 'legend-box', 'vol-box', 'top-box', 'tools-box'].map((id) => $(id)).filter((el) => el && !el.hidden).map((el) => el.getBoundingClientRect());
+  const placed = [];
+  const used = new Set();
+  for (const g of G) {
+    if (g.p.area_km2 < minArea && g !== S.selected) break;
+    if (!g.p.name) continue;
+    v3.set(sx(g.label[0]), g.labelY + 0.1, sz(g.label[1])).project(camera);
+    if (v3.z > 1 || Math.abs(v3.x) > 1.05 || Math.abs(v3.y) > 1.05) continue;
+    const x = (v3.x + 1) / 2 * W, y = (1 - v3.y) / 2 * Hh;
+    const w = g.p.name.length * 6.2 + 8;
+    if (x - w / 2 < 4 || x + w / 2 > W - 4 || y < 24) continue;
+    if (placed.some((r) => Math.abs(r.x - x) < (r.w + w) / 2 && Math.abs(r.y - y) < 16)) continue;
+    if (blocks.some((b) => x + w / 2 > b.left - 8 && x - w / 2 < b.right + 8 && y > b.top - 8 && y - 18 < b.bottom + 8)) continue;
+    placed.push({ x, y, w });
+    used.add(g);
+    let el = labelEls.get(g);
+    if (!el) {
+      el = document.createElement('div'); el.className = 'lbl'; el.textContent = g.p.name;
+      $('labels').appendChild(el); labelEls.set(g, el);
+    }
+    el.classList.toggle('sel', g === S.selected);
+    el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.opacity = 1;
+    if (placed.length > 12) break;
+  }
+  for (const [g, el] of labelEls) if (!used.has(g)) el.style.opacity = 0;
+}
+
+// ------------------------------------------------------------------ events
+function wire() {
+  $('v3d').onclick = () => setMode(true);
+  $('v2d').onclick = () => setMode(false);
+  $('reset').onclick = () => { clearSelection(); goHome(); };
+  $('info-close').onclick = () => clearSelection();
+  $('src-btn').onclick = () => { $('sources').hidden = !$('sources').hidden; };
+  $('src-close').onclick = () => { $('sources').hidden = true; };
+  document.querySelectorAll('.kinds button').forEach((b) => {
+    b.onclick = () => {
+      const k = b.dataset.layer;
+      S.layers[k] = !S.layers[k];
+      b.classList.toggle('on', S.layers[k]); b.setAttribute('aria-pressed', S.layers[k]);
+      ptsMesh.material.uniforms.uShowM.value = S.layers.measured ? 1 : 0;
+      ptsMesh.material.uniforms.uShowL.value = S.layers.lost ? 1 : 0;
+      if (k !== 'lost') { paintOverview(); if (S.detail) buildDetail(S.detail.g); }
+    };
+  });
+  // search
+  const dl = $('gl-list');
+  const named = G.filter((g) => g.p.name);
+  dl.innerHTML = named.map((g) => `<option value="${g.p.name} · ${g.p.sgi}">`).join('');
+  $('find').addEventListener('change', (e) => {
+    const v = e.target.value.trim().toLowerCase();
+    if (!v) return;
+    const g = G.find((x) => `${x.p.name} · ${x.p.sgi}`.toLowerCase() === v) ||
+      G.find((x) => (x.p.name || '').toLowerCase() === v) ||
+      G.find((x) => (x.p.name || '').toLowerCase().includes(v) || x.p.sgi.toLowerCase() === v);
+    if (g) { focusGlacier(g, true); e.target.blur(); }
+  });
+  // hover + click (click = pointer up without drag)
+  let down = null, pending = null;
+  canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; });
+  canvas.addEventListener('pointerup', (e) => {
+    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) { down = null; return; }
+    down = null;
+    const hit = pickGround(e.clientX, e.clientY);
+    const g = hit && glacierAt(hit.E, hit.N);
+    if (g) focusGlacier(g);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.buttons) { $('tip').hidden = true; return; }
+    pending = e;
+  });
+  canvas.addEventListener('pointerleave', () => { pending = null; setHover(null); $('tip').hidden = true; });
+  setInterval(() => {
+    if (!pending || S.fly) return;
+    const e = pending; pending = null;
+    const hit = pickGround(e.clientX, e.clientY);
+    const g = hit && glacierAt(hit.E, hit.N);
+    setHover(g);
+    const tip = $('tip');
+    if (g) {
+      tip.innerHTML = `${g.p.name || 'Unnamed glacier'}<small>${g.p.thickness ? 'thickness measured' : 'no thickness data'}</small>`;
+      tip.style.left = e.clientX + 'px'; tip.style.top = e.clientY + 'px'; tip.hidden = false;
+    } else tip.hidden = true;
+  }, 60);
+  window.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'Escape') { clearSelection(); }
+    if (e.key === 'r') { clearSelection(); goHome(); }
+  });
+  window.addEventListener('resize', resize);
+}
+
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  if (ptsMesh) ptsMesh.material.uniforms.uScale.value = h * renderer.getPixelRatio() / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+}
+
+// ------------------------------------------------------------------ loop
+let last = performance.now(), labelTick = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  timeU.value += dt;
+  if (S.fly) {
+    const f = S.fly, k = Math.min(1, (now - f.t0) / f.ms), e = ease(k);
+    controls.target.lerpVectors(f.fromT, f.toT, e);
+    camera.position.lerpVectors(f.fromP, f.toP, e);
+    camera.position.y += Math.sin(Math.PI * e) * f.fromP.distanceTo(f.toP) * 0.12;
+    if (k >= 1) S.fly = null;
+  }
+  controls.update();
+  // never let the camera dip into the relief
+  const ground = surfaceY(lvE(camera.position.x), lvN(camera.position.z), -10) + 0.25;
+  if (camera.position.y < ground) camera.position.y = ground;
+  const d = controls.getDistance();
+  fogR.value.set(d * 1.15, d * 3.2);
+  // scan band sweeps north -> south across the current view
+  const span = Math.max(20, d * 1.2);
+  scanU.value = controls.target.z - span + ((timeU.value * span * 0.18) % (2 * span));
+  renderer.render(scene, camera);
+  if (++labelTick % 3 === 0) updateLabels();
+}
+
+// ------------------------------------------------------------------ init
+(async function init() {
+  try {
+    const [manifest, terrainBuf, border, glaciers, cellBuf, mb] = await load();
+    T = manifest.terrain;
+    thMeta = manifest.thickness;
+    H = new Int16Array(terrainBuf);
+    cells = new Int16Array(cellBuf);
+    E0 = T.x_first_centre + (T.nx - 1) * T.cell_m / 2;
+    N0 = T.y_first_centre - (T.ny - 1) * T.cell_m / 2;
+    loadTxt.textContent = 'Building relief…';
+    await new Promise((r) => setTimeout(r, 20));
+    G = glaciers.features.map((f) => {
+      const coords = f.geometry.coordinates;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const poly of coords) for (const [x, y] of poly[0]) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+      const label = f.properties.label || [(x0 + x1) / 2, (y0 + y1) / 2];
+      return { p: f.properties, coords, bb: [x0, y0, x1, y1], label, labelY: surfaceY(label[0], label[1], 0) };
+    });
+    $('n-gl').textContent = G.length.toLocaleString('en-US');
+    $('ve').textContent = VE;
+    $('src-pts').textContent = thMeta.points_total.toLocaleString('en-US');
+    $('src-gl').textContent = thMeta.glaciers_with_measurements;
+    resize();
+    buildOverview(border);
+    resize();
+    drawRamp();
+    drawVolume(mb);
+    wire();
+    const v = homeView();
+    controls.target.copy(v.target);
+    camera.position.copy(viewFor(v.target, v.pos.distanceTo(v.target) * 1.5, 0.35, -0.35));
+    goHome(2600);
+    requestAnimationFrame(frame);
+    $('loading').classList.add('done');
+    window.__map = { S, G, focusGlacier, setMode, goHome, camera, controls };
+  } catch (err) {
+    console.error(err);
+    loadTxt.textContent = location.protocol === 'file:'
+      ? 'Open this page through a local server (see README): browsers block data files on file://'
+      : 'Could not load the map data: ' + err.message;
+  }
+})();

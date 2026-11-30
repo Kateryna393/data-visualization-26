@@ -1,7 +1,5 @@
 # 02 – Glacier selected
 
-# 02 — Interactions
-
 **Status:** Work in progress
 
 ## Timeline interaction
