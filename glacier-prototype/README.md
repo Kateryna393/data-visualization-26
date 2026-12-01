@@ -37,7 +37,7 @@ Run `python3 tools/prepare_data.py` in `glacier-prototype/` (Python 3 + numpy + 
 glacier-prototype/
 ├── index.html, css/map.css, js/realmap.js   main page (Three.js r184, no build step)
 ├── map.html                                 forwards to index.html
-├── lib/three/                               three.module.min.js, three.core.min.js, OrbitControls.js (MIT)
+├── lib/three/                               three.module.min.js, three.core.min.js, OrbitControls.js, postprocessing/ + shaders/ for the bloom glow (MIT)
 ├── tools/prepare_data.py                    data preparation (originals untouched)
 ├── data-web/                                generated browser data (terrain, border, glaciers, thickness, ice model, mass balance, manifest)
 └── archive/04-demo-dashboard/               previous dashboard with random demo values

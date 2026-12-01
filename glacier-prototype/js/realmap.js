@@ -4,10 +4,13 @@
 // Scene units: 1 unit = 1 km; x = east, -z = north, y = elevation x VE.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
 const VE = 1.5;                       // vertical exaggeration
 const DATA = 'data-web/';
-const BG = new THREE.Color(0x03080b);
+const BG = new THREE.Color(0x0a0a17);
 const $ = (id) => document.getElementById(id);
 
 // thickness colour ramp (m) - dark thin ice -> bright thick ice
@@ -112,10 +115,16 @@ function surfaceY(E, N, fallback = 0) {
 const canvas = $('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
-renderer.setClearColor(0x000000, 0);
+renderer.setClearColor(BG, 1);
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;   // shaders write display colours directly
 const scene = new THREE.Scene();
+scene.background = BG;
 const camera = new THREE.PerspectiveCamera(34, 1, 0.05, 3000);
 const controls = new OrbitControls(camera, canvas);
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.5, 0.45, 0.33);
+composer.addPass(bloom);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.screenSpacePanning = false;
@@ -148,26 +157,35 @@ const terrainFS = /* glsl */`
     float dif = max(dot(n, L), 0.0);
     float sky = 0.5 + 0.5 * n.y;
     float e = clamp((hm - 200.0) / 4200.0, 0.0, 1.0);
-    vec3 lo = vec3(0.030, 0.040, 0.047), hi = vec3(0.30, 0.335, 0.36);
-    vec3 base = mix(lo, hi, pow(e, 0.85));
-    vec3 col = base * (0.28 + 1.05 * dif) + vec3(0.010, 0.018, 0.024) * sky;
-    col *= 1.0 - 0.35 * smoothstep(0.0, 0.25, vIce);   // carved bedrock a little darker
-    float slope = 1.0 - n.y;
-    col += vec3(0.05, 0.07, 0.08) * smoothstep(0.35, 0.8, slope) * dif;
-    // contours every 250 m, stronger every 1000 m
-    float f1 = abs(fract(hm / 250.0 + 0.5) - 0.5) * 250.0;
-    float f2 = abs(fract(hm / 1000.0 + 0.5) - 0.5) * 1000.0;
-    float w1 = fwidth(hm);
-    if (vIce < 0.0005) col += vec3(0.20, 0.32, 0.38) * (0.045 * (1.0 - smoothstep(0.0, w1 * 1.1, f1)) + 0.07 * (1.0 - smoothstep(0.0, w1 * 1.3, f2)));
-    // glaciers
+    // dark violet-navy rock, lit softly
+    vec3 lo = vec3(0.028, 0.026, 0.062), hi = vec3(0.20, 0.18, 0.33);
+    vec3 col = mix(lo, hi, pow(e, 0.8)) * (0.35 + 0.95 * dif);
+    col *= 1.0 - 0.35 * smoothstep(0.0, 0.25, vIce);
+    vec3 vv = normalize(cameraPosition - vW);
+    col += vec3(0.16, 0.13, 0.40) * pow(1.0 - max(dot(n, vv), 0.0), 3.0) * 0.45;   // glassy rim
     vec2 uv = vec2((vW.x - uB.x) / (uB.z - uB.x), (uB.w - vW.z) / (uB.w - uB.y));
-    if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
+    bool inTex = uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0;
+    // glowing contour lines (25 / 100 / 500 m), they fade out where they would crowd
+    float w = fwidth(hm);
+    float lines = 0.0;
+    for (int k = 0; k < 3; k++) {
+      float sp = k == 0 ? 25.0 : (k == 1 ? 100.0 : 500.0);
+      float f = abs(fract(hm / sp + 0.5) - 0.5) * sp;
+      float ln = 1.0 - smoothstep(0.0, w * 1.15, f);
+      ln *= 1.0 - smoothstep(0.18, 0.55, w / sp);
+      lines += ln * (k == 0 ? 0.35 : (k == 1 ? 0.6 : 1.0));
+    }
+    float glow = 0.0;                       // brighter lines near the ice, like melt channels
+    if (inTex) glow = texture2D(uTex, uv, 5.0).a;
+    lines *= (0.35 + 2.2 * glow) * (1.0 - smoothstep(0.0, 0.002, vIce));
+    col += vec3(0.30, 1.0, 0.74) * lines * 0.40;
+    if (inTex) {
       vec4 g = texture2D(uTex, uv);
-      col = mix(col, g.rgb * (0.55 + 0.6 * dif), g.a * 0.82) + g.rgb * g.a * 0.22;
+      col = mix(col, g.rgb * (0.55 + 0.6 * dif), g.a * 0.6) + g.rgb * g.a * 0.25;
     }
     // slow scan band
     float band = exp(-pow((vW.z - uScan) / (2.0 + uFogR.x * 0.02), 2.0));
-    col += vec3(0.012, 0.032, 0.04) * band;
+    col += vec3(0.02, 0.05, 0.05) * band;
     float d = length(cameraPosition - vW);
     float fog = smoothstep(uFogR.x, uFogR.y, d);
     gl_FragColor = vec4(mix(col, uFog, fog), 1.0);
@@ -426,16 +444,16 @@ function buildOverview(border) {
       flat.push(sx(e1_), -0.5, sz(n1_), sx(e2), -0.5, sz(n2));
     }
   }
-  borderLines = lines(seg, 0xbcd6e0, 0.55);
+  borderLines = lines(seg, 0x9dffd8, 0.65);
   scene.add(borderLines);
-  scene.add(lines(flat, 0x5b7a88, 0.25));
+  scene.add(lines(flat, 0x8f88e0, 0.45));
   // base grid (10 km)
   const grid = [];
   const ex0 = Math.floor(sx(T.x_first_centre) / 10) * 10, ex1 = Math.ceil(sx(T.x_first_centre + T.nx * T.cell_m) / 10) * 10;
   const ez0 = Math.floor(sz(T.y_first_centre) / 10) * 10, ez1 = Math.ceil(sz(T.y_first_centre - T.ny * T.cell_m) / 10) * 10;
   for (let x = ex0; x <= ex1; x += 10) grid.push(x, -0.52, ez0, x, -0.52, ez1);
   for (let z = ez0; z <= ez1; z += 10) grid.push(ex0, -0.52, z, ex1, -0.52, z);
-  scene.add(lines(grid, 0x2c4450, 0.18));
+  scene.add(lines(grid, 0x6a64c0, 0.30));
 
   buildPoints();
 }
@@ -541,15 +559,15 @@ const iceFS = /* glsl */`
     vec3 v = normalize(cameraPosition - vW);
     vec3 L = normalize(vec3(-0.55, 0.62, -0.56));
     // Beer-Lambert: deeper ice absorbs more -> deeper blue, less see-through
-    float ab = 1.0 - exp(-vT / 140.0);
-    vec3 shallow = vec3(0.62, 0.92, 1.0), deep = vec3(0.03, 0.30, 0.78);
-    vec3 col = mix(shallow, deep, ab) * (0.55 + 0.55 * max(dot(n, L), 0.0));
-    float fr = pow(1.0 - max(dot(n, v), 0.0), 4.0);
-    vec3 sky = vec3(0.55, 0.78, 0.95);
-    float spec = pow(max(dot(n, normalize(L + v)), 0.0), 90.0);
-    float a = clamp(0.30 + 0.55 * ab + 0.2 * fr, 0.0, 0.9);
-    float rim = smoothstep(40.0, 2.0, vT);  // thin margins glow like wet edges
-    vec3 rgb = col * a + sky * fr * 0.28 + vec3(1.0) * spec * 0.55 + vec3(0.5, 0.9, 1.0) * rim * 0.25;
+    // glowing liquid: thin ice = faint teal, thick ice = bright cyan-white core
+    float ab = 1.0 - exp(-vT / 160.0);
+    vec3 edgeC = vec3(0.05, 0.45, 0.70), coreC = vec3(0.32, 0.82, 1.0);
+    vec3 col = mix(edgeC, coreC, ab) * (0.32 + 0.30 * ab) * (0.75 + 0.3 * max(dot(n, L), 0.0));
+    float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0);
+    float spec = pow(max(dot(n, normalize(L + v)), 0.0), 80.0);
+    float a = clamp(0.22 + 0.55 * ab + 0.25 * fr, 0.0, 0.88);
+    float rim = smoothstep(35.0, 2.0, vT);  // thin margins glow like wet edges
+    vec3 rgb = col * a + vec3(0.2, 0.85, 1.0) * fr * 0.30 + vec3(0.85, 1.0, 1.0) * spec * 0.45 + vec3(0.3, 1.0, 0.85) * rim * 0.30;
     float d = length(cameraPosition - vW);
     float f = (1.0 - smoothstep(uFogR.x, uFogR.y, d)) * uOn;
     gl_FragColor = vec4(rgb * f, a * f);
@@ -575,10 +593,10 @@ const ghostFS = /* glsl */`
   void main() {
     if (vGap < 3.0) discard;
     float hm = vW.y / uVE * 1000.0;
-    float a = 0.07 * smoothstep(3.0, 80.0, vGap);
+    float a = 0.06 * smoothstep(3.0, 80.0, vGap);
     float d = length(cameraPosition - vW);
     a *= (1.0 - smoothstep(uFogR.x, uFogR.y, d)) * uOn;
-    gl_FragColor = vec4(vec3(0.10, 0.80, 0.76) * a, a);
+    gl_FragColor = vec4(vec3(0.20, 0.95, 0.80) * a, a);
   }`;
 let iceMesh, ghostMesh;
 const ghostU = { value: new Array(12).fill(1) };
@@ -1006,9 +1024,9 @@ function drawRamp() {
   // the modelled ice uses Beer-Lambert absorption (same formula as the ice shader)
   const ci = $('ramp-ice');
   if (ci) {
-    const x = ci.getContext('2d'), sh = new THREE.Color(0.62, 0.92, 1.0), dp = new THREE.Color(0.03, 0.30, 0.78);
+    const x = ci.getContext('2d'), sh = new THREE.Color(0.05, 0.45, 0.70), dp = new THREE.Color(0.55, 0.92, 1.0);
     for (let i = 0; i < ci.width; i++) {
-      const ab = 1 - Math.exp(-(i / (ci.width - 1) * RAMP_MAX) / 140);
+      const ab = 1 - Math.exp(-(i / (ci.width - 1) * RAMP_MAX) / 160);
       col.copy(sh).lerp(dp, ab);
       x.fillStyle = css(col, 0.35 + 0.6 * ab); x.clearRect(i, 0, 1, ci.height); x.fillRect(i, 0, 1, ci.height);
     }
@@ -1145,6 +1163,8 @@ function wire() {
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false);
+  composer.setPixelRatio(renderer.getPixelRatio());
+  composer.setSize(w, h);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   if (MB) drawTimeline();
@@ -1187,7 +1207,7 @@ function frame(now) {
   // scan band sweeps north -> south across the current view
   const span = Math.max(20, d * 1.2);
   scanU.value = controls.target.z - span + ((timeU.value * span * 0.18) % (2 * span));
-  renderer.render(scene, camera);
+  composer.render();
   if (++labelTick % 3 === 0) updateLabels();
 }
 
