@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Unseen · An atlas of Swiss glaciers</title>
+  <meta name="description" content="Experimental light atlas: a flat paper map of Switzerland in perspective, with 3D glaciers rising at their real coordinates.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cpath d=%22M1 13 6 4l3 5 2-3 4 7%22 fill=%22none%22 stroke=%22%23345%22 stroke-width=%221.4%22/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/atlas.css">
+  <script type="importmap">
+    { "imports": { "three": "./lib/three/three.module.min.js", "three/addons/": "./lib/three/" } }
+  </script>
+</head>
+<body>
+  <canvas id="scene" aria-label="Flat map of Switzerland in perspective with 3D glacier models"></canvas>
+  <div class="grain" aria-hidden="true"></div>
+  <svg class="leaders" id="leaders" aria-hidden="true"></svg>
+  <div class="labels" id="labels" aria-hidden="true"></div>
+  <div class="cards" id="cards"></div>
+
+  <header class="kicker kicker-l">
+    <p>Switzerland's<br>glaciers<br>in focus.</p><i></i>
+  </header>
+  <header class="kicker kicker-r">
+    <p>Data.<br>Change.<br>Impact.</p><i></i>
+  </header>
+
+  <section class="menu" aria-label="Layers">
+    <h1>Swiss glaciers</h1>
+    <ul class="modes" role="group" aria-label="Ice layer">
+      <li><button id="m-model" class="on" aria-pressed="true">Ice volume through time <em>model</em></button></li>
+      <li><button id="m-meas" aria-pressed="false">Ice thickness <em>measured</em></button></li>
+    </ul>
+    <label class="find"><span class="sr">Find a glacier</span>
+      <input id="find" list="gl-list" placeholder="Find any of the 1,291 glaciers…" autocomplete="off">
+      <datalist id="gl-list"></datalist>
+    </label>
+    <div class="legend" id="leg-model">
+      <div class="ramp"><canvas id="ramp-model" width="200" height="8"></canvas><span>thin</span><span>thick ice</span></div>
+      <p>Modelled: today's ice pattern scaled by each year's GLAMOS catchment volume. Not measured history.</p>
+    </div>
+    <div class="legend" id="leg-meas" hidden>
+      <div class="ramp"><canvas id="ramp-meas" width="200" height="8"></canvas><span>0</span><span>600+ m</span></div>
+      <ul class="keys">
+        <li><i class="kk-m"></i>Measured (radar, 50 m)</li>
+        <li><i class="kk-i"></i>Interpolated ≤ 250 m</li>
+        <li><i class="kk-n"></i>No thickness data</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="stats" id="stats" aria-live="polite" aria-label="All Swiss glaciers in the selected year">
+    <p class="s-k">All Swiss glaciers · <span id="s-year">2026</span> <span class="tag tag-meas">GLAMOS</span></p>
+    <ul>
+      <li><svg viewBox="0 0 20 20"><path d="M10 3c3 4 5 6.5 5 9a5 5 0 0 1-10 0c0-2.5 2-5 5-9z"/></svg><b id="s-vol">–</b> km³ ice left</li>
+      <li><svg viewBox="0 0 20 20"><path d="M3 15h14M5 15l4-7 3 4 2-3 3 6"/></svg><b id="s-pct">–</b> ice volume since 1915</li>
+      <li><svg viewBox="0 0 20 20"><path d="M4 7l6-3 6 3-6 3zM4 10.5l6 3 6-3M4 14l6 3 6-3"/></svg><b id="s-loss">–</b> km³ ice lost</li>
+      <li><svg viewBox="0 0 20 20"><path d="M10 3v14M5 12l5 5 5-5"/></svg><b id="s-mb">–</b> mass balance</li>
+    </ul>
+    <div class="water">
+      <p class="s-k">The same as water</p>
+      <p id="w-years"></p>
+      <div class="lakes" id="w-lakes"></div>
+    </div>
+  </section>
+
+  <aside class="detail" id="detail" hidden aria-live="polite">
+    <button class="x" id="d-close" aria-label="Close">×</button>
+    <p class="d-id" id="d-id"></p>
+    <h2 id="d-name"></h2>
+    <dl class="d-facts" id="d-facts"></dl>
+    <div id="d-meas"></div>
+    <div id="d-model"></div>
+  </aside>
+
+  <nav class="ctrl" aria-label="View">
+    <button id="v-persp" class="on" aria-pressed="true" title="Perspective">Perspective</button>
+    <button id="v-top" aria-pressed="false" title="Top view">Top</button>
+    <button id="zin" aria-label="Zoom in">+</button>
+    <button id="zout" aria-label="Zoom out">−</button>
+    <button id="reset">Reset</button>
+  </nav>
+
+  <section class="dock" aria-label="Timeline">
+    <button id="play" class="play" aria-label="Play"><svg viewBox="0 0 16 16"><path id="play-icon" d="M4.5 2.5v11l9-5.5z"/></svg></button>
+    <output id="year-out">2026</output>
+    <div class="tl">
+      <div class="row row-temp">
+        <span class="row-k">Summer temperature</span>
+        <div class="stripes empty" id="stripes"><span>No temperature series in the project yet · nothing is shown instead of invented values</span></div>
+      </div>
+      <div class="row row-mb">
+        <span class="row-k">Mass balance <i class="sw-neg"></i>loss <i class="sw-pos"></i>gain <i class="sw-vol"></i>volume</span>
+        <svg id="tl-chart" preserveAspectRatio="none"></svg>
+      </div>
+      <input id="year" type="range" min="1915" max="2026" step="1" value="2026" aria-label="Year">
+      <div class="tl-tip" id="tl-tip" hidden></div>
+    </div>
+  </section>
+
+  <footer class="brand">
+    <svg viewBox="0 0 40 20" aria-hidden="true"><path d="M1 18 12 5l6 7 5-5 16 11"/></svg>
+    <b>The Unseen</b><span>An interactive atlas<br>of Swiss glaciers</span>
+    <button id="src-btn">Data &amp; method</button>
+  </footer>
+
+  <div class="sources" id="sources" hidden>
+    <button class="x" id="src-close" aria-label="Close">×</button>
+    <h3>Data &amp; method</h3>
+    <ul>
+      <li><span class="tag tag-meas">measured</span> <b>Glacier outlines, area, length</b> Swiss Glacier Inventory 2023 (GLAMOS).</li>
+      <li><span class="tag tag-meas">measured</span> <b>Ice thickness</b> GLAMOS ice thickness 2020: radar surveys 1958–2019, binned to 50 m; interpolated only within 250 m of a measurement.</li>
+      <li><span class="tag tag-meas">GLAMOS</span> <b>Volume, area, mass balance 1915–2026</b> GLAMOS Swisswide mass balance, release 2026 (national and 10 catchments): field observations extrapolated by GLAMOS to all glaciers, not a direct measurement of every glacier.</li>
+      <li><span class="tag tag-model">model</span> <b>Ice through time</b> There are no yearly thickness maps. The 2023 thickness pattern (radar data where it exists, else a volume–area estimate, total = GLAMOS 2023 volume) is scaled by each catchment's volume ratio V(year)/V(2023). Outlines stay at 2023. Regional trend, not the history of one glacier.</li>
+      <li><span class="tag tag-der">derived</span> <b>Rivers and lakes</b> computed in your browser from the swisstopo DHM200 relief: lakes = large perfectly level areas, rivers = flow paths draining more than 150 km². They are drawn as a map layer, not taken from an official river dataset.</li>
+      <li><b>Mountains</b> swisstopo DHM200 (200 m) around each glacier, ×1.5 height, faded into the flat map at the edges. <b>Border</b> swissBOUNDARIES3D. <b>Cities</b> approximate centre coordinates.</li>
+      <li><b>Not in the project yet:</b> canton boundaries (swissBOUNDARIES3D KANTONSGEBIET) and a temperature series. They are left out rather than drawn from guesses.</li>
+      <li><b>Water</b> ice → water ×0.9; Swiss public water supply 0.931 km³/year (SVGW 2022); lake volumes are approximate published values.</li>
+    </ul>
+  </div>
+
+  <div class="tip" id="tip" hidden></div>
+  <div class="loading" id="loading"><span class="bar"><i id="load-bar"></i></span><span id="load-txt">Unfolding the map…</span></div>
+
+  <script type="module" src="js/atlas.js"></script>
+</body>
+</html>

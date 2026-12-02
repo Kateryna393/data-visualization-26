@@ -1,18 +1,15 @@
 # Data
 
-Put the data files you downloaded from GLAMOS (https://doi.glamos.ch/index.html) here.
+Original downloads, kept unchanged. `tools/prepare_data.py` only reads this folder and writes `../data-web/` (it checks an MD5 of every file before and after).
 
-Refer to these files by their exact names in the screen descriptions.
+| Folder | File(s) | Source |
+|---|---|---|
+| `terrain/` | `DHM200.asc` (+ metadata, licence) | swisstopo DHM200, LV03 |
+| `boundaries/` | `swissBOUNDARIES3D_1_5_TLM_LANDESGEBIET.*` | swisstopo swissBOUNDARIES3D |
+| `glaciers/` | `SGI_2023_glaciers.*`, `SGI_2023_locations.*`, `ReadMe.txt` | Swiss Glacier Inventory 2023 (GLAMOS) |
+| `ice_thickness/icethickness_2020_r2020/` | 270 point files (`<sgi-id>_<name>_<source>.txt`) | GLAMOS ice thickness, release 2020 |
+| `mass_balance/` | `massbalance_swisswide_2026_r2026.csv` | GLAMOS Swisswide glacier mass balance, release 2026 (doi:10.18750/massbalance.swisswide.2026.r2026) |
 
-## Files the prototype looks for
+GLAMOS data: https://doi.glamos.ch — free for scientific and non-commercial use with citation.
 
-The original downloads stay unchanged. Names can be changed in `js/config.js`.
-
-- `massbalance_observation.csv`: GLAMOS mass balance, whole glacier (or `massbalance_fixdate.csv`)
-- `swiss_ice_volume.csv`: national ice volume per year, transcribed from GLAMOS Ice Volume Evolution / Swiss Glacier Bulletin (template in `../data-templates/`)
-- `swiss_temperature.csv`: MeteoSwiss Swiss temperature mean, monthly or seasonal (renamed from the unzipped download)
-- `global_temperature.csv`: e.g. NASA GISTEMP `GLB.Ts+dSST.csv`
-- `population.csv`: BFS permanent resident population per year (template in `../data-templates/`)
-- `switzerland.geojson`: Switzerland boundary (e.g. swisstopo swissBOUNDARIES3D)
-
-The page's "Method & data" panel shows which files were found and which columns were read.
+To add a dataset, put the original file in a new subfolder here, then read it in `tools/prepare_data.py`. Data that is still missing is listed in `../README.md` ("Data status").

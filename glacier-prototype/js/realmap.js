@@ -729,7 +729,7 @@ function renderYear(yr) {
   const yrs = lost * 0.9 / 0.931;
   $('s-water').innerHTML = lost > 0.05
     ? `The ice lost since 1915 equals <b>${fmt(yrs)} ${Math.round(yrs) === 1 ? 'year' : 'years'}</b> of Switzerland's public water supply.`
-    : 'Reference year: the volume measured in 1915.';
+    : 'Reference: the GLAMOS ice volume for 1915.';
   drawCursor(yr);
   if (S.selected) renderModelInfo(S.selected, yr);
 }

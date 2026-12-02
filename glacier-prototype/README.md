@@ -36,76 +36,55 @@ Run `python3 tools/prepare_data.py` in `glacier-prototype/` (Python 3 + numpy + 
 ```
 glacier-prototype/
 ├── index.html, css/map.css, js/realmap.js   main page (Three.js r184, no build step)
+├── atlas.html, css/atlas.css, js/atlas.js   experimental light atlas: white slab map + glacier sculptures (same data)
 ├── map.html                                 forwards to index.html
 ├── lib/three/                               three.module.min.js, three.core.min.js, OrbitControls.js, postprocessing/ + shaders/ for the bloom glow (MIT)
 ├── tools/prepare_data.py                    data preparation (originals untouched)
 ├── data-web/                                generated browser data (terrain, border, glaciers, thickness, ice model, mass balance, manifest)
-└── archive/04-demo-dashboard/               previous dashboard with random demo values
+├── data/                                    original downloads (never modified)
+├── screens/                                 paper-prototype photos + description per screen
+└── archive/                                 earlier versions (01, 02, 04-demo-dashboard with random values)
 ```
+
 
 ---
 
-## General
+## Experimental page: white slab atlas (`atlas.html`)
 
-- **Project:** An X-ray map of Swiss glacier loss. The whole of Switzerland is drawn as a glowing point cloud. Remaining ice shines white-blue; ice lost since the comparison year glows turquoise like water. You can fly into a single glacier, switch between 3D and a 2D plan view, and move through the years.
-- **Technology:** plain HTML, CSS and JavaScript. The map is drawn with **raw WebGL** (no p5.js or three.js needed). **D3.js v7** (in `lib/`) is used for the timeline, charts, contours and projections. No build tools. Runs on Live Server and GitHub Pages.
-- **Data:** ⚠️ The earlier dashboard (now `archive/04-demo-dashboard/`) uses **random demo values** (`js/demo-model.js`, fixed seed) so the visual design can be developed. They are labelled "Demo data · random values" on the page. Nothing here is a measurement yet.
+A light alternative design using the same `data-web/` files: Switzerland as a white extruded slab with glacier sculptures rising from it (orthographic camera, gentle tilt; previous version in `archive/05-atlas-v1/`).
+* **The country is a flat white slab.** It is cut from the national border (swissBOUNDARIES3D) and has no relief; its thickness is decorative. Lakes, main rivers, the border, cities and all 1,291 glacier outlines are drawn on the top. The sheet underneath carries the real CH1903+ / LV95 grid (10 km lines, 50 km crosses).
+* **Sculptures.** Seven featured glaciers rise from the slab on the overview (Aletsch, Gorner, Rhone, Morteratsch, Plaine Morte, Clariden, Basòdino). Zooming in raises the next-largest glaciers in view; the selected glacier always rises. Geometry: DHM200 resampled to 100 m with Catmull-Rom bicubic interpolation (smoother, no new landforms), lifted above the local valley floor, so the raised outline follows real valleys and fades into the slab top with no base. Where the relief data ends at the national border the sculpture is cut cleanly, like the slab wall. Heights ×2.2 close up, up to ×9 on the national overview (shown in the footer). Soft shadows and ambient occlusion are computed from the same relief.
+* **Ice.** Translucent blue, clipped to the SGI 2023 outlines; colour deepens with thickness. In "ice through time" it is the model (2023 pattern × GLAMOS catchment volume ratio); the faint layer above shows the 1915 model surface.
+* **Annotations.** Black name tags with thin leader lines; the number is the glacier's own modelled volume for the selected year. The selected glacier also shows its catchment change since 1915.
+* **Derived, not official:** lakes and rivers are computed in the browser from DHM200 (level areas / flow paths draining > 250 km²). The relief ends at the national border, so border lakes and rivers are incomplete. City positions are approximate centre coordinates.
+* Not shown because the data is not in the project: canton boundaries, a temperature series (the stripes row says so instead of inventing values), a finer elevation model.
 
-## How this specification is organized
+## Data status
 
-- Every screen of the prototype has its own folder in `screens/`, numbered in the order a user sees them (`01_overview`, `02_glacier_selected`, …).
-- Each screen folder contains a `README.md` with the description of that screen, plus one or more photos of the paper prototype.
-- **All images in a screen folder belong to that screen.** `screen.jpg` is the main photo; additional photos show other states of the same screen (e.g. `state_no-data.jpg`).
+| Data | File in `data/` | Used for |
+|---|---|---|
+| swisstopo DHM200 relief | `terrain/DHM200.asc` | relief, bedrock, derived lakes and rivers (atlas) |
+| swissBOUNDARIES3D national border | `boundaries/…LANDESGEBIET.*` | border, terrain mask |
+| Swiss Glacier Inventory 2023 | `glaciers/SGI_2023_glaciers.*`, `SGI_2023_locations.*` | outlines, names, area, length, elevation |
+| GLAMOS ice thickness 2020 | `ice_thickness/icethickness_2020_r2020/` (270 files) | measured thickness, ice model where measured |
+| GLAMOS Swisswide mass balance r2026 | `mass_balance/massbalance_swisswide_2026_r2026.csv` | volume, area, mass balance 1915–2026; ice model through time |
 
-Earlier versions are kept and still run:
-- `archive/01-the-unraveling/`: the light editorial strand version.
-- `archive/02-the-unseen-p5/`: the p5.js version (needs `lib/p5.min.js`; never tested).
-- `archive/04-demo-dashboard/`: the dashboard with random demo values (raw WebGL + D3). The sections below describe it.
+The Swisswide series is GLAMOS's extrapolation of field observations to all Swiss glaciers, not a direct measurement of each glacier.
 
----
+**Not in the project yet** (would remove the main model limitations or complete the paper-prototype screens):
+* GLAMOS gridded ice thickness for *all* glaciers (Grab et al. 2021) → would replace the volume–area estimate (now scaled by k = 0.46).
+* Older SGI outlines (1850, 1973, 2010, 2016) → retreat could be drawn as smaller area instead of thicker ice.
+* Per-glacier series: GLAMOS length change, mass balance observations, volume change (screen 01 expects `length_change.csv`).
+* Temperature: MeteoSwiss Swiss summer temperature, NASA GISTEMP global (screen 02).
+* SGI 2023 debris cover (`SGI_2023_debriscover.shp`), canton boundaries, official lakes and rivers (swissTLM3D), a finer DEM for close views.
+* Yearly water consumption (SVGW) and population (BFS); only the 2022 value (0.931 km³) is used.
 
-## Run it
-VS Code → right-click `glacier-prototype/index.html` → **Open with Live Server**. Any modern browser with WebGL works.
+## Screens (paper prototype)
 
-## What is on the screen
-| Area | What it does |
-|---|---|
-| **Intro card** | Shown on the first visit (and via **?** in the header): three things to know before exploring. |
-| **Left: how to read** | Legend (ice still there · ice lost since the comparison year · glacier outlines), 3D/2D, zoom, and **Fly to a glacier** (a dropdown listing glaciers with % loss). |
-| **Map, 3D** | Switzerland as an X-ray relief: hill-shaded points (light from the north-west), main valleys and lakes, contours, a measuring grid and a plinth underneath. It rotates slowly when idle. White-blue dots = ice still there; turquoise dots = ice lost since the comparison year. |
-| **Map, 2D** | Top view in the style of a bathymetric chart with a degree frame. |
-| **Glacier zoom** | Fly-in to a detailed glacier model: solid outline = comparison year, dashed = selected year. |
-| **Right: the story** | **01 The ice we lost**: km³, %, a plain sentence and a bar of remaining vs melted ice. **02 What that means in water**: a headline in words ("…water for all of Switzerland for 31 years") + one Switzerland map per year. |
-| **Water pop-up** | "How we calculated this" (or click the maps). Four steps: ice → × 0.9 water → ÷ 0.931 km³ per year (≈ 289 L per person per day) → years. Then the same water compared with Lake Zurich, Thun, Lucerne and Geneva, and per person (m³, bathtubs). |
-| **Timeline** | Legend above it explains the **warming stripes** (each stripe = one summer, blue cooler / orange hotter than 1991–2020; Switzerland on top, world below) and the **glacier balance bars**. **Hovering a year previews it on the map**: the ice of that year plus a heat tint of the relief and a label with the temperature. Click to select. |
-| **Map layers** | Volume · Thickness · Mass Balance · **Temperature** (the relief stays tinted by the selected summer's heat). |
-| **Below** | Swiss vs global summer temperatures, and the mass balance chart. |
+Every screen of the prototype has its own folder in `screens/`, numbered in the order a user sees them (`01_overview`, `02_glacier_selected`, …). Each folder has a `README.md` with the description and photos of the paper prototype; `screen.jpg` is the main photo, other images show other states of the same screen.
 
-## What is real and what is a placeholder
-| Element | Status |
-|---|---|
-| All numbers (volumes, mass balance, temperatures) | **Random demo values** |
-| Swiss border, lakes, valleys | Hand-traced approximations → replace with swisstopo swissBOUNDARIES3D / swissTLM3D |
-| Relief (Alps, Plateau, Jura) | Stylised procedural model → replace with a real DEM (e.g. swisstopo DHM25 / SRTM) |
-| Glacier positions | Approximate coordinates of real glaciers |
-| Shape of each glacier | Procedural; the amount of ice drawn is exactly proportional to the glacier's (demo) volume |
-| Water conversion | Real constants: ice → water × 0.9; 0.931 km³ per year = SVGW public water supply 2022 (931 million m³); population 8,815,400 (BFS, 31 Dec 2022) → ≈ 289 L per person per day; lake volumes from the BFE lake table (Zurich 3.9, Thun 6.5, Lucerne 11.8, Geneva 89.9 km³); bathtub = 150 L (assumption) |
-| Temperature reference | Summer = June–August, anomalies vs 1991–2020 |
-
-## Next step: real data
-The file readers for GLAMOS (Swiss-wide volume and mass balance, per-glacier mass balance, volume change), MeteoSwiss, GISTEMP and the GeoJSON boundary already exist in `js/data.js` / `js/config.js` (from the previous version). The next step is to replace `GL.makeDemoModel()` in `script.js` with a model built from those files. The data model it must provide is documented at the top of `js/demo-model.js`.
-
-## Files
-```
-glacier-prototype/
-├── index.html / style.css / script.js   page, styles, controller
-├── js/map3d.js        WebGL X-ray map (3D/2D, glacier fly-to, detail model)
-├── js/swiss.js        outline, glacier list, procedural relief
-├── js/demo-model.js   RANDOM DEMO DATA (seeded)
-├── js/charts.js       D3 charts
-├── js/config.js       constants (0.9, 0.931 km³ / 2022, 1991–2020) + file names
-├── js/data.js         real-data parsers (not wired up in this version)
-├── lib/d3.min.js
-├── archive/           earlier versions
-├── data/ · screens/   unchanged
-```
+## Earlier versions (`archive/`)
+* `01-the-unraveling/`: light editorial strand version.
+* `02-the-unseen-p5/`: p5.js version (needs `lib/p5.min.js`; never tested).
+* `04-demo-dashboard/`: dashboard with **random demo values** (raw WebGL + D3); see its own README.
+* `05-atlas-v1/`: the first atlas design (snapshot, see its README).

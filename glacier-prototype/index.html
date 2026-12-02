@@ -118,7 +118,7 @@
       <li><b>Relief</b> swisstopo DHM200 (200 m grid), shifted LV03 → LV95, masked to the national border. Vertical exaggeration ×<span id="ve"></span>.</li>
       <li><b>Glaciers</b> Swiss Glacier Inventory 2023 (GLAMOS / swisstopo): outlines and names.</li>
       <li><b>Measured thickness</b> GLAMOS ice thickness 2020 (Grab et al. 2021): <span id="src-pts"></span> radar points on <span id="src-gl"></span> glaciers, binned to 50 m. Interpolated only within 250 m of a measured cell.</li>
-      <li><b>Volume, area, mass balance</b> GLAMOS Swisswide glacier mass balance, release 2026 (national and 10 catchments, 1915–2026).</li>
+      <li><b>Volume, area, mass balance</b> GLAMOS Swisswide glacier mass balance, release 2026 (national and 10 catchments, 1915–2026): field observations extrapolated by GLAMOS to all glaciers.</li>
       <li><b>Ice through time (model)</b> There are no yearly thickness maps. The 2023 reference thickness uses the GLAMOS measurements (brought to 2023 with the catchment volume change since the survey year) and, elsewhere, a volume–area estimate (V = 0.034·A<sup>1.375</sup>) with a dome shape, scaled so the total equals the GLAMOS 2023 volume (47.6 km³). For each year the thickness is multiplied by that catchment's volume ratio V(year) / V(2023). Outlines stay at 2023. It shows the national and regional trend, not the history of an individual glacier.</li>
       <li>Everything is in CH1903+ / LV95 (EPSG:2056). Converted by <code>tools/prepare_data.py</code>; original files are unchanged.</li>
     </ul>
