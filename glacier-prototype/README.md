@@ -1,6 +1,8 @@
 # Prototype Specification: Swiss Glaciers — DATA VISUALIZATION
 
-## Main page: X-ray map of Swiss glacier ice, 1915–2026 (`index.html`)
+## Main page: 3D map of Swiss glacier ice, 1915–2026 (`index.html`)
+
+**Look (December 2026):** white clay model: the DHM200 relief, smoothed with a light Gaussian filter (~200 m; removes grid steps and noise, no new landforms, summits a few tens of metres lower), heights ×2.6 (relief and ice alike). Matte white material with soft grey-blue shadows; the background is the same white as the lit relief, so the two merge. One soft sun from the west, with cast shadows and ambient occlusion computed from the relief itself. Orthographic camera. No border line, contours or grid: the relief fades into the background over the last ~4 km before the border. Translucent blue ice. Earlier and alternative looks: dark "X-ray" in `archive/06-dark-map/`, white plaster with contours in `archive/07-light-map/`, sunset colours in `archive/08-sunset-map/`, the same clay version in `archive/09-clay-map/`, and a solid relief model with walls, a base and the neighbouring relief in `archive/10-solid-model/`.
 
 Real data only: swisstopo relief and border, the 1,291 glaciers of SGI 2023, GLAMOS ice-thickness measurements and the GLAMOS national ice volume. The earlier demo dashboard with random values is kept in `archive/04-demo-dashboard/`. `map.html` now just forwards to `index.html`.
 
@@ -9,7 +11,7 @@ Real data only: swisstopo relief and border, the 1,291 glaciers of SGI 2023, GLA
 ### Two ways to show the ice (switch bottom left)
 | Mode | What it shows | Status |
 |---|---|---|
-| **Ice through time** (default) | A translucent, glossy blue ice **surface** over the carved bedrock: a smooth mesh on a 100 m grid that rises or sinks with the year. The relief under the glaciers is cut down to the bedrock, so the ice sits *inside* the mountain. The colour follows how much light the ice absorbs (thicker = deeper blue). A faint turquoise layer up to the 1915 ice surface shows the ice that is gone. No outlines or contour lines are drawn on the ice in this mode. Thickness is drawn at the **same vertical scale as the relief** (no extra exaggeration). | **Modelled approximation**, labelled on the page and in the glacier panel |
+| **Ice through time** (default) | A translucent, glossy blue ice **surface** over the carved bedrock: a smooth mesh on a 100 m grid that rises or sinks with the year. The relief under the glaciers is cut down to the bedrock, so the ice sits *inside* the mountain. The colour follows how much light the ice absorbs (thicker = deeper blue). A faint blue haze up to the 1915 ice surface shows the ice that is gone. No outlines or contour lines are drawn on the ice in this mode. Thickness is drawn at the **same vertical scale as the relief** (no extra exaggeration). | **Modelled approximation**, labelled on the page and in the glacier panel |
 | **Measured thickness** | The GLAMOS radar measurements (dots), the interpolation within 250 m, hatched "no data" areas, older points outside today's outline. | Measured snapshot, surveys 1958–2019. Not changed by the slider |
 
 ### How the "ice through time" model works (no yearly thickness maps exist)
@@ -31,6 +33,7 @@ Run `python3 tools/prepare_data.py` in `glacier-prototype/` (Python 3 + numpy + 
 * One coordinate system: CH1903+ / LV95 (EPSG:2056). DHM200 (LV03) is shifted by +2,000,000 / +1,000,000 m (< 2 m from the exact transformation).
 * Shapefiles → simplified GeoJSON with an own reader (no GDAL). DHM200 → 16-bit grid masked to the border.
 * 270 thickness files → 1.47 million points → 50 m cells on 235 glaciers; per-glacier statistics and coverage.
+* `tools/prepare_terrain_ext.py` (standard library only, < 1 s): the full DHM200 extent including the strip outside Switzerland (58,625 km² with data) → `terrain_ext_200m_i16.bin` + `terrain_ext.json`, used only by `archive/10-solid-model/` (the current page uses the masked `terrain_200m_i16.bin`). Originals untouched (MD5 checked).
 * Ice model → `ice_model_100m_i16.bin` (91,632 cells: x, y, reference thickness, glacier, kind + catchment) and `ice_model.json` (parameters, per-glacier modelled volume).
 
 ```
@@ -38,8 +41,8 @@ glacier-prototype/
 ├── index.html, css/map.css, js/realmap.js   main page (Three.js r184, no build step)
 ├── atlas.html, css/atlas.css, js/atlas.js   experimental light atlas: white slab map + glacier sculptures (same data)
 ├── map.html                                 forwards to index.html
-├── lib/three/                               three.module.min.js, three.core.min.js, OrbitControls.js, postprocessing/ + shaders/ for the bloom glow (MIT)
-├── tools/prepare_data.py                    data preparation (originals untouched)
+├── lib/three/                               three.module.min.js, three.core.min.js, OrbitControls.js, postprocessing/ + shaders/ (MIT; the bloom glow was used by the dark version only)
+├── tools/prepare_data.py, prepare_terrain_ext.py   data preparation (originals untouched)
 ├── data-web/                                generated browser data (terrain, border, glaciers, thickness, ice model, mass balance, manifest)
 ├── data/                                    original downloads (never modified)
 ├── screens/                                 paper-prototype photos + description per screen
@@ -88,3 +91,8 @@ Every screen of the prototype has its own folder in `screens/`, numbered in the 
 * `02-the-unseen-p5/`: p5.js version (needs `lib/p5.min.js`; never tested).
 * `04-demo-dashboard/`: dashboard with **random demo values** (raw WebGL + D3); see its own README.
 * `05-atlas-v1/`: the first atlas design (snapshot, see its README).
+* `06-dark-map/`: the main 3D map in its dark "X-ray" look, before the light redesign (snapshot, see its README).
+* `07-light-map/`: the main 3D map as white plaster relief with contours and a border line.
+* `08-sunset-map/`: a sunset colour variant of the main 3D map (snapshot, see its README).
+* `09-clay-map/`: the main 3D map as white clay fading into the background at the border, orthographic camera (same as the current page).
+* `10-solid-model/`: the main 3D map as a solid relief model with the neighbouring relief, walls, base and contact shadow (snapshot, see its README).

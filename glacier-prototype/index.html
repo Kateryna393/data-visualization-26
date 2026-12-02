@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DATA VISUALIZATION · Swiss glaciers</title>
   <meta name="description" content="An X-ray map of Switzerland: how the ice of the Swiss glaciers became thinner from 1915 to 2026.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cpath d=%22M1 13 6 4l3 5 2-3 4 7z%22 fill=%22%236fd6ff%22/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cpath d=%22M1 13 6 4l3 5 2-3 4 7z%22 fill=%22%231f6fb5%22/%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/map.css">
   <script type="importmap">
     { "imports": { "three": "./lib/three/three.module.min.js", "three/addons/": "./lib/three/" } }
@@ -48,7 +48,7 @@
       <div class="ramp"><canvas class="ramp-c" id="ramp-ice" width="240" height="10"></canvas></div>
       <div class="ramp-ax"></div>
       <ul class="kinds static">
-        <li><span class="k"><i class="k-lost-water"></i><span>Ice lost since 1915<em>faint turquoise space up to the 1915 ice surface</em></span></span></li>
+        <li><span class="k"><i class="k-lost-water"></i><span>Ice lost since 1915<em>faint blue haze up to the 1915 ice surface</em></span></span></li>
       </ul>
       <p class="badge">Modelled approximation, not measured history</p>
       <p class="leg-note">Today's ice pattern (GLAMOS radar data where it exists, else an area-based estimate) scaled by each year's GLAMOS catchment ice volume. Outlines stay at 2023, so earlier, larger glaciers appear as thicker ice. Thickness is drawn at the same vertical scale as the relief.</p>
@@ -115,7 +115,7 @@
     <button class="x" id="src-close" aria-label="Close">×</button>
     <h3>Data &amp; method</h3>
     <ul>
-      <li><b>Relief</b> swisstopo DHM200 (200 m grid), shifted LV03 → LV95, masked to the national border. Vertical exaggeration ×<span id="ve"></span>.</li>
+      <li><b>Relief</b> swisstopo DHM200 (200 m grid), shifted LV03 → LV95, masked to the national border. Smoothed with a light Gaussian filter (about 200 m), which removes grid steps but no landforms; summits come out a few tens of metres lower. Vertical exaggeration ×<span id="ve"></span>. Near the border the relief fades into the background over about 4 km, because the data stop there. Shading: matte white material, one soft sun from the west, cast shadows and ambient occlusion computed from the relief itself. Orthographic camera (no perspective distortion).</li>
       <li><b>Glaciers</b> Swiss Glacier Inventory 2023 (GLAMOS / swisstopo): outlines and names.</li>
       <li><b>Measured thickness</b> GLAMOS ice thickness 2020 (Grab et al. 2021): <span id="src-pts"></span> radar points on <span id="src-gl"></span> glaciers, binned to 50 m. Interpolated only within 250 m of a measured cell.</li>
       <li><b>Volume, area, mass balance</b> GLAMOS Swisswide glacier mass balance, release 2026 (national and 10 catchments, 1915–2026): field observations extrapolated by GLAMOS to all glaciers.</li>

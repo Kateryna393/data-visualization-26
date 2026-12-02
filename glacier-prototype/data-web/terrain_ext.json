@@ -1,0 +1,18 @@
+{
+ "file": "terrain_ext_200m_i16.bin",
+ "dtype": "int16-le",
+ "order": "row-major, north to south",
+ "nx": 1926,
+ "ny": 1141,
+ "cell_m": 200.0,
+ "x_first_centre": 2480000.0,
+ "y_first_centre": 1302000.0,
+ "nodata": -32768,
+ "z_min": 193,
+ "z_max": 4557,
+ "cells_with_data": 1465616,
+ "area_km2": 58625,
+ "masked_to": "none: everything DHM200 contains, including the strip outside Switzerland",
+ "source": "swisstopo DHM200 (LV03 -> LV95 by +2,000,000 / +1,000,000)",
+ "source_md5": "b3862d11ae1a8e2cfbdb5b00b4677451"
+}

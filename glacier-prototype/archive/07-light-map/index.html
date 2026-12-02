@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DATA VISUALIZATION · Swiss glaciers</title>
+  <meta name="description" content="An X-ray map of Switzerland: how the ice of the Swiss glaciers became thinner from 1915 to 2026.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cpath d=%22M1 13 6 4l3 5 2-3 4 7z%22 fill=%22%231f6fb5%22/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/map.css">
+  <script type="importmap">
+    { "imports": { "three": "./lib/three/three.module.min.js", "three/addons/": "./lib/three/" } }
+  </script>
+</head>
+<body>
+  <canvas id="scene" aria-label="3D map of Switzerland with the glaciers of the Swiss Glacier Inventory 2023"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <header class="top" id="top-box">
+    <a class="brand" href="index.html">DATA VISUALIZATION</a>
+    <div class="title">
+      <h1>Swiss glaciers, seen through the rock</h1>
+      <p class="sub" id="sub-model">The blue volume is the ice. Move through the years and watch it thin: <b>1915 → 2026</b>, based on the GLAMOS national ice volume.</p>
+      <p class="sub" id="sub-meas" hidden>All <b id="n-gl">–</b> glaciers of the Swiss Glacier Inventory 2023. Colour shows ice thickness only where it was measured.</p>
+    </div>
+  </header>
+
+  <nav class="tools" id="tools-box" aria-label="Map controls">
+    <div class="seg" role="group" aria-label="View">
+      <button id="v3d" class="on" aria-pressed="true">3D</button>
+      <button id="v2d" aria-pressed="false">2D</button>
+    </div>
+    <button id="reset" title="Back to all of Switzerland (R)">Reset view</button>
+    <label class="search">
+      <span class="sr">Find a glacier</span>
+      <input id="find" list="gl-list" placeholder="Find a glacier…" autocomplete="off">
+      <datalist id="gl-list"></datalist>
+    </label>
+  </nav>
+
+  <section class="legend" id="legend-box" aria-label="Legend">
+    <div class="modes seg" role="group" aria-label="What the ice layer shows">
+      <button id="m-model" class="on" aria-pressed="true">Ice through time</button>
+      <button id="m-meas" aria-pressed="false">Measured thickness</button>
+    </div>
+
+    <div id="leg-model">
+      <p class="lh">Modelled ice thickness, metres</p>
+      <div class="ramp"><canvas class="ramp-c" id="ramp-ice" width="240" height="10"></canvas></div>
+      <div class="ramp-ax"></div>
+      <ul class="kinds static">
+        <li><span class="k"><i class="k-lost-water"></i><span>Ice lost since 1915<em>faint blue haze up to the 1915 ice surface</em></span></span></li>
+      </ul>
+      <p class="badge">Modelled approximation, not measured history</p>
+      <p class="leg-note">Today's ice pattern (GLAMOS radar data where it exists, else an area-based estimate) scaled by each year's GLAMOS catchment ice volume. Outlines stay at 2023, so earlier, larger glaciers appear as thicker ice. Thickness is drawn at the same vertical scale as the relief.</p>
+    </div>
+
+    <div id="leg-meas" hidden>
+      <p class="lh">Measured ice thickness, metres</p>
+      <div class="ramp"><canvas class="ramp-c" width="240" height="10"></canvas></div>
+      <div class="ramp-ax"></div>
+      <ul class="kinds">
+        <li><button data-layer="measured" class="on" aria-pressed="true"><i class="k-meas"></i><span>Measured<em>radar survey points, 50 m bins</em></span></button></li>
+        <li><button data-layer="interp" class="on" aria-pressed="true"><i class="k-int"></i><span>Interpolated estimate<em>≤ 250 m from a measurement</em></span></button></li>
+        <li><button data-layer="nodata" class="on" aria-pressed="true"><i class="k-none"></i><span>No thickness data<em>SGI 2023 outline only</em></span></button></li>
+        <li><button data-layer="lost" class="on" aria-pressed="true"><i class="k-lost"></i><span>Measured, now outside outline<em>older surveys where ice has retreated</em></span></button></li>
+      </ul>
+      <p class="leg-note">One snapshot: surveys 1958–2019. The year slider does not change this layer.</p>
+    </div>
+  </section>
+
+  <aside class="info" id="info" aria-live="polite" hidden>
+    <button class="x" id="info-close" aria-label="Close">×</button>
+    <p class="eyebrow" id="i-id"></p>
+    <h2 id="i-name"></h2>
+    <dl class="facts" id="i-facts"></dl>
+    <div class="th" id="i-model"></div>
+    <div class="th" id="i-th"></div>
+  </aside>
+
+  <section class="stats" id="stats-box" aria-label="Swiss glacier ice in the selected year" aria-live="polite">
+    <p class="lh">All Swiss glaciers · <span id="s-year">2026</span></p>
+    <p class="s-big"><span id="s-vol">–</span><small> km³ of ice left</small></p>
+    <div class="s-bar" aria-hidden="true"><i id="s-bar"></i></div>
+    <dl class="s-rows">
+      <div><dt>Lost since 1915</dt><dd><b id="s-loss">–</b> km³ · <b id="s-pct">–</b></dd></div>
+      <div><dt>Mass balance that year</dt><dd><b id="s-mb">–</b></dd></div>
+      <div><dt>Glacier area</dt><dd><b id="s-area">–</b> km²</dd></div>
+    </dl>
+    <p class="s-water" id="s-water"></p>
+  </section>
+
+  <section class="dock" aria-label="Timeline">
+    <button id="play" class="play" aria-label="Play">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path id="play-icon" d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>
+    </button>
+    <div class="year"><output id="year-out">2026</output></div>
+    <div class="tl">
+      <div class="tl-legend">
+        <span><i class="sw-neg"></i>Glacier mass balance per year (loss)</span>
+        <span><i class="sw-pos"></i>gain</span>
+        <span><i class="sw-vol"></i>Remaining ice volume</span>
+      </div>
+      <svg id="tl-chart" preserveAspectRatio="none"></svg>
+      <input id="year" type="range" min="1915" max="2026" step="1" value="2026" aria-label="Year">
+      <div class="tl-tip" id="tl-tip" hidden></div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <button id="src-btn">Data &amp; method</button>
+    <span class="hint">Drag to rotate · right-drag to pan · scroll to zoom · click a glacier · space = play</span>
+  </footer>
+
+  <div class="sources" id="sources" hidden>
+    <button class="x" id="src-close" aria-label="Close">×</button>
+    <h3>Data &amp; method</h3>
+    <ul>
+      <li><b>Relief</b> swisstopo DHM200 (200 m grid), shifted LV03 → LV95, masked to the national border. Vertical exaggeration ×<span id="ve"></span>. Shading: one sun from the west; shadows are cast by the relief itself.</li>
+      <li><b>Glaciers</b> Swiss Glacier Inventory 2023 (GLAMOS / swisstopo): outlines and names.</li>
+      <li><b>Measured thickness</b> GLAMOS ice thickness 2020 (Grab et al. 2021): <span id="src-pts"></span> radar points on <span id="src-gl"></span> glaciers, binned to 50 m. Interpolated only within 250 m of a measured cell.</li>
+      <li><b>Volume, area, mass balance</b> GLAMOS Swisswide glacier mass balance, release 2026 (national and 10 catchments, 1915–2026): field observations extrapolated by GLAMOS to all glaciers.</li>
+      <li><b>Ice through time (model)</b> There are no yearly thickness maps. The 2023 reference thickness uses the GLAMOS measurements (brought to 2023 with the catchment volume change since the survey year) and, elsewhere, a volume–area estimate (V = 0.034·A<sup>1.375</sup>) with a dome shape, scaled so the total equals the GLAMOS 2023 volume (47.6 km³). For each year the thickness is multiplied by that catchment's volume ratio V(year) / V(2023). Outlines stay at 2023. It shows the national and regional trend, not the history of an individual glacier.</li>
+      <li>Everything is in CH1903+ / LV95 (EPSG:2056). Converted by <code>tools/prepare_data.py</code>; original files are unchanged.</li>
+    </ul>
+  </div>
+
+  <div class="tip" id="tip" hidden></div>
+  <div class="labels" id="labels" aria-hidden="true"></div>
+
+  <div class="loading" id="loading"><span class="bar"><i id="load-bar"></i></span><span id="load-txt">Loading relief…</span></div>
+
+  <script type="module" src="js/realmap.js"></script>
+</body>
+</html>

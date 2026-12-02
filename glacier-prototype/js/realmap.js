@@ -1,4 +1,4 @@
-// Real-data glacier map (Three.js).
+// Real-data glacier map (Three.js) - light version: white plaster relief, blue ice.
 // Every input comes from ../data-web, produced by tools/prepare_data.py from
 // the original swisstopo / GLAMOS files. Coordinates: LV95 (EPSG:2056).
 // Scene units: 1 unit = 1 km; x = east, -z = north, y = elevation x VE.
@@ -6,15 +6,18 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
-const VE = 1.5;                       // vertical exaggeration
+const VE = 2.6;                       // vertical exaggeration (relief and ice alike)
+// soft side light from the west, slightly south (about 33 degrees high): the slopes facing the
+// tilted camera catch the light, soft shadows to the east model the form
+const SUN = new THREE.Vector3(-0.80, 0.55, 0.10).normalize();
+const SUN_GLSL = `vec3(${SUN.x.toFixed(4)}, ${SUN.y.toFixed(4)}, ${SUN.z.toFixed(4)})`;
 const DATA = 'data-web/';
-const BG = new THREE.Color(0x0a0a17);
+const BG = new THREE.Color(0.972, 0.970, 0.962);   // the lit clay white itself: relief and background merge
 const $ = (id) => document.getElementById(id);
 
-// thickness colour ramp (m) - dark thin ice -> bright thick ice
-const RAMP = [[0, '#14306e'], [80, '#1d58bb'], [180, '#2a9be9'], [300, '#6fd8ff'], [450, '#d9f8ff'], [600, '#ffffff']];
+// thickness colour ramp (m) - pale thin ice -> deep blue thick ice (reads on the white relief)
+const RAMP = [[0, '#cfe6f5'], [80, '#93c6ea'], [180, '#4f9ad6'], [300, '#2672b8'], [450, '#16508f'], [600, '#0c3366']];
 const RAMP_MAX = 600;
 const rampRGB = RAMP.map(([v, c]) => [v, new THREE.Color(c)]);
 function rampColor(t, out = new THREE.Color()) {
@@ -77,7 +80,7 @@ const lvN = (z) => N0 - z * 1000;
 function hRaw(c, r) {
   if (c < 0 || r < 0 || c >= T.nx || r >= T.ny) return NaN;
   const v = H[r * T.nx + c];
-  return v === -32768 ? NaN : v;
+  return v === -32768 ? NaN : v;          // H is the smoothed Float32 field (NaN outside Switzerland)
 }
 // bilinear terrain height in metres at LV95 E/N (NaN outside Switzerland)
 function heightAt(E, N) {
@@ -119,73 +122,65 @@ renderer.setClearColor(BG, 1);
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace;   // shaders write display colours directly
 const scene = new THREE.Scene();
 scene.background = BG;
-const camera = new THREE.PerspectiveCamera(34, 1, 0.05, 3000);
+// Orthographic camera. The rest of the code thinks in "viewing distance": a view at distance d
+// shows the same height as the former 34-degree perspective camera did at d (zoom = 1 / (d * TAN)).
+const FOV = 34, TAN = Math.tan(THREE.MathUtils.degToRad(FOV / 2)), CAM_R = 2000;
+let aspect = 1;
+const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 6000);
 const controls = new OrbitControls(camera, canvas);
+const vDist = () => 1 / (camera.zoom * TAN);
+// place the camera for a "virtual" eye position: direction from the target, distance -> zoom
+function setView(target, eye) {
+  const dir = eye.clone().sub(target), d = Math.max(1e-3, dir.length());
+  controls.target.copy(target);
+  camera.position.copy(target).addScaledVector(dir.divideScalar(d), CAM_R);
+  camera.zoom = 1 / (d * TAN);
+  camera.updateProjectionMatrix();
+}
+const virtualEye = () => camera.position.clone().sub(controls.target).setLength(vDist()).add(controls.target);
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.5, 0.45, 0.33);
-composer.addPass(bloom);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.screenSpacePanning = false;
-controls.minDistance = 2.5;
-controls.maxDistance = 900;
+controls.minZoom = 1 / (900 * TAN);
+controls.maxZoom = 1 / (2.5 * TAN);
 controls.maxPolarAngle = 1.28;
 controls.zoomToCursor = true;
 controls.rotateSpeed = 0.6;
 
 // ------------------------------------------------------------------ shaders
 const terrainVS = /* glsl */`
-  attribute float aIce; uniform float uCarve; uniform float uIceX;
-  varying vec3 vW; varying vec3 vN; varying float vH; varying float vIce;
+  attribute float aIce; attribute float aSh; attribute float aAO; attribute float aEdge; uniform float uCarve; uniform float uIceX;
+  varying vec3 vW; varying vec3 vN; varying float vH; varying float vIce; varying float vSh; varying float vAO; varying float vEdge;
   void main() {
     vec3 p = position;
     p.y -= aIce * uIceX * uCarve;          // bedrock = surface - reference ice thickness
     vec4 w = modelMatrix * vec4(p, 1.0);
-    vW = w.xyz; vN = normal; vH = p.y; vIce = aIce * uCarve;
+    vW = w.xyz; vN = normal; vH = p.y; vIce = aIce * uCarve; vSh = aSh; vAO = aAO; vEdge = aEdge;
     gl_Position = projectionMatrix * viewMatrix * w;
   }`;
 const terrainFS = /* glsl */`
   uniform sampler2D uTex; uniform vec4 uB;      // x0, zNorth, x1, zSouth
   uniform vec3 uFog; uniform vec2 uFogR; uniform float uVE; uniform float uTime; uniform float uScan;
-  varying vec3 vW; varying vec3 vN; varying float vH; varying float vIce;
+  varying vec3 vW; varying vec3 vN; varying float vH; varying float vIce; varying float vSh; varying float vAO; varying float vEdge;
   void main() {
     vec3 n = normalize(vN);
     if (vIce > 0.0005) n = normalize(mix(n, vec3(0.0, 1.0, 0.0), 0.35));
-    float hm = vH / uVE * 1000.0;
-    vec3 L = normalize(vec3(-0.55, 0.62, -0.56));
-    float dif = max(dot(n, L), 0.0);
-    float sky = 0.5 + 0.5 * n.y;
-    float e = clamp((hm - 200.0) / 4200.0, 0.0, 1.0);
-    // dark violet-navy rock, lit softly
-    vec3 lo = vec3(0.028, 0.026, 0.062), hi = vec3(0.20, 0.18, 0.33);
-    vec3 col = mix(lo, hi, pow(e, 0.8)) * (0.35 + 0.95 * dif);
-    col *= 1.0 - 0.35 * smoothstep(0.0, 0.25, vIce);
-    vec3 vv = normalize(cameraPosition - vW);
-    col += vec3(0.16, 0.13, 0.40) * pow(1.0 - max(dot(n, vv), 0.0), 3.0) * 0.45;   // glassy rim
+    // white clay: matte, one soft side light + sky, soft cast shadows (vSh) and ambient occlusion (vAO)
+    vec3 L = ${SUN_GLSL};
+    float dif = max(dot(n, L), 0.0) * mix(0.45, 1.0, vSh);
+    float sky = 0.55 + 0.45 * n.y;
+    float light = (0.62 * dif + 0.38 * sky) * mix(0.55, 1.0, vAO);
+    vec3 shadowC = vec3(0.69, 0.735, 0.795), litC = vec3(0.972, 0.970, 0.962);
+    vec3 col = mix(shadowC, litC, smoothstep(0.12, 0.92, light));
+    col *= 1.0 - 0.10 * smoothstep(0.0, 0.25, vIce);     // bedrock under the modelled ice: a little darker
     vec2 uv = vec2((vW.x - uB.x) / (uB.z - uB.x), (uB.w - vW.z) / (uB.w - uB.y));
-    bool inTex = uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0;
-    // glowing contour lines (25 / 100 / 500 m), they fade out where they would crowd
-    float w = fwidth(hm);
-    float lines = 0.0;
-    for (int k = 0; k < 3; k++) {
-      float sp = k == 0 ? 25.0 : (k == 1 ? 100.0 : 500.0);
-      float f = abs(fract(hm / sp + 0.5) - 0.5) * sp;
-      float ln = 1.0 - smoothstep(0.0, w * 1.15, f);
-      ln *= 1.0 - smoothstep(0.18, 0.55, w / sp);
-      lines += ln * (k == 0 ? 0.35 : (k == 1 ? 0.6 : 1.0));
-    }
-    float glow = 0.0;                       // brighter lines near the ice, like melt channels
-    if (inTex) glow = texture2D(uTex, uv, 5.0).a;
-    lines *= (0.35 + 2.2 * glow) * (1.0 - smoothstep(0.0, 0.002, vIce));
-    col += vec3(0.30, 1.0, 0.74) * lines * 0.40;
-    if (inTex) {
+    if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
       vec4 g = texture2D(uTex, uv);
-      col = mix(col, g.rgb * (0.55 + 0.6 * dif), g.a * 0.6) + g.rgb * g.a * 0.25;
+      col = mix(col, g.rgb * (0.80 + 0.28 * dif), g.a * 0.85);
     }
-    // slow scan band
-    float band = exp(-pow((vW.z - uScan) / (2.0 + uFogR.x * 0.02), 2.0));
-    col += vec3(0.02, 0.05, 0.05) * band;
+    col = mix(uFog, col, vEdge);                         // the relief dissolves into the background at the border
     float d = length(cameraPosition - vW);
     float fog = smoothstep(uFogR.x, uFogR.y, d);
     gl_FragColor = vec4(mix(col, uFog, fog), 1.0);
@@ -205,7 +200,7 @@ const shellFS = /* glsl */`
     float a = m * min(0.30, 0.08 + 0.4 * fr) * uOn;
     float d = length(cameraPosition - vW);
     a *= 1.0 - smoothstep(uFogR.x, uFogR.y, d);
-    gl_FragColor = vec4(vec3(0.42, 0.82, 1.0) * a, a);
+    gl_FragColor = vec4(vec3(0.30, 0.56, 0.82) * a, a);
   }`;
 const shellVS = /* glsl */`
   uniform float uLift;
@@ -239,13 +234,102 @@ const ptsFS = /* glsl */`
     gl_FragColor = vec4(vC * a, a);
   }`;
 
+// ------------------------------------------------------------------ smoothing, border distance
+// DHM200 is smoothed once with a small Gaussian (binomial 1-4-6-4-1, sigma ~ 1 cell = 200 m),
+// ignoring cells outside Switzerland. Everything (relief, ice, shadows, picking) uses this field,
+// so rock and ice stay consistent. It removes grid noise; it adds no landforms.
+// HN is smoothed twice more and is only used for the shading normals of the overview.
+let HN;
+function blurField(src, nx, ny) {
+  const K = [1, 4, 6, 4, 1], tmp = new Float32Array(nx * ny), out = new Float32Array(nx * ny);
+  for (let r = 0; r < ny; r++) for (let c = 0; c < nx; c++) {
+    const i = r * nx + c; if (isNaN(src[i])) { tmp[i] = NaN; continue; }
+    let s = 0, w = 0;
+    for (let k = -2; k <= 2; k++) { const cc = c + k; if (cc < 0 || cc >= nx) continue; const v = src[i + k]; if (!isNaN(v)) { s += v * K[k + 2]; w += K[k + 2]; } }
+    tmp[i] = s / w;
+  }
+  for (let r = 0; r < ny; r++) for (let c = 0; c < nx; c++) {
+    const i = r * nx + c; if (isNaN(tmp[i])) { out[i] = NaN; continue; }
+    let s = 0, w = 0;
+    for (let k = -2; k <= 2; k++) { const rr = r + k; if (rr < 0 || rr >= ny) continue; const v = tmp[i + k * nx]; if (!isNaN(v)) { s += v * K[k + 2]; w += K[k + 2]; } }
+    out[i] = s / w;
+  }
+  return out;
+}
+function smoothTerrain(raw) {
+  const n = T.nx * T.ny, f = new Float32Array(n);
+  for (let i = 0; i < n; i++) f[i] = raw[i] === -32768 ? NaN : raw[i];
+  const a = blurField(f, T.nx, T.ny);
+  HN = blurField(blurField(a, T.nx, T.ny), T.nx, T.ny);
+  return a;
+}
+const hN = (c, r) => (c < 0 || r < 0 || c >= T.nx || r >= T.ny ? NaN : HN[r * T.nx + c]);
+// distance (in cells) from each cell to the edge of the data = the national border (chamfer 3-4)
+let EDGE;
+function edgeDistance() {
+  const nx = T.nx, ny = T.ny, d = new Float32Array(nx * ny);
+  for (let i = 0; i < d.length; i++) d[i] = isNaN(H[i]) ? 0 : 1e6;
+  const at = (c, r) => (c < 0 || r < 0 || c >= nx || r >= ny ? 0 : d[r * nx + c]);
+  for (let r = 0; r < ny; r++) for (let c = 0; c < nx; c++) {
+    const i = r * nx + c; if (!d[i]) continue;
+    d[i] = Math.min(d[i], at(c - 1, r) + 3, at(c, r - 1) + 3, at(c - 1, r - 1) + 4, at(c + 1, r - 1) + 4);
+  }
+  for (let r = ny - 1; r >= 0; r--) for (let c = nx - 1; c >= 0; c--) {
+    const i = r * nx + c; if (!d[i]) continue;
+    d[i] = Math.min(d[i], at(c + 1, r) + 3, at(c, r + 1) + 3, at(c + 1, r + 1) + 4, at(c - 1, r + 1) + 4);
+  }
+  for (let i = 0; i < d.length; i++) d[i] /= 3;
+  EDGE = d;
+}
+// ambient occlusion: how much of the sky each node sees (8 directions, 5 distances)
+const AO_K = [1, 2, 4, 8, 16], AO_DIR = [...Array(8)].map((_, k) => [Math.cos(k * Math.PI / 4), Math.sin(k * Math.PI / 4)]);
+function aoAt(c, r, h) {
+  const y0 = ySc(h);
+  let occ = 0;
+  for (const [dc, dr] of AO_DIR) {
+    let m = 0;
+    for (const k of AO_K) {
+      const v = hRaw(Math.round(c + dc * k), Math.round(r + dr * k));
+      if (isNaN(v)) continue;
+      const t = (ySc(v) - y0) / (k * T.cell_m / 1000);
+      if (t > m) m = t;
+    }
+    occ += m / Math.hypot(1, m);           // sine of the horizon angle
+  }
+  return 1 - 0.85 * occ / 8;
+}
+
+// ------------------------------------------------------------------ cast shadows
+// March from each terrain node towards the sun over the 200 m grid (in the exaggerated
+// scene heights, so shadows match what is drawn). Soft edge: how far the ray passes
+// below the skyline, as an angle. 1 = lit, 0 = in shadow.
+const SUN_H = Math.hypot(SUN.x, SUN.z), SUN_SLOPE = SUN.y / SUN_H;   // rise per horizontal km
+const SUN_DC = SUN.x / SUN_H, SUN_DR = SUN.z / SUN_H;               // grid step: +E = +col, -N (= +z) = +row
+function shadowAt(c, r, h) {
+  const y0 = ySc(h), top = ySc(T.z_max);
+  let worst = -1;
+  for (let k = 1; k <= 160; k++) {
+    const d = k * T.cell_m / 1000;                  // km
+    const ry = y0 + d * SUN_SLOPE;
+    if (ry > top) break;
+    const v = hRaw(Math.round(c + SUN_DC * k), Math.round(r + SUN_DR * k));
+    if (isNaN(v)) continue;
+    const a = (ySc(v) - ry) / d;                    // > 0: the skyline is above the ray
+    if (a > worst) worst = a;
+  }
+  return 1 - smoothstep(-0.05, 0.10, worst);        // wide penumbra: soft studio shadows
+}
+const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
 // ------------------------------------------------------------------ terrain mesh
 function buildTerrain(c0, r0, c1, r1, step) {
   const cols = Math.floor((c1 - c0) / step) + 1, rows = Math.floor((r1 - r0) / step) + 1;
   const pos = new Float32Array(cols * rows * 3), nor = new Float32Array(cols * rows * 3);
   const valid = new Uint8Array(cols * rows);
   const ice = new Float32Array(cols * rows);
+  const sh = new Float32Array(cols * rows), ao = new Float32Array(cols * rows), edge = new Float32Array(cols * rows);
   const cs = T.cell_m;
+  const hn = step > 1 ? hN : hRaw;             // overview: shading normals from the softer field
   for (let j = 0; j < rows; j++) {
     const r = r0 + j * step;
     for (let i = 0; i < cols; i++) {
@@ -257,12 +341,16 @@ function buildTerrain(c0, r0, c1, r1, step) {
       if (isNaN(h)) h = 0;
       pos[k * 3] = sx(E); pos[k * 3 + 1] = ySc(h); pos[k * 3 + 2] = sz(N);
       const s = Math.max(1, step >> 1);
-      const hl = hRaw(c - s, r), hr = hRaw(c + s, r), hu = hRaw(c, r - s), hd = hRaw(c, r + s);
-      const gx = ((isNaN(hr) ? h : hr) - (isNaN(hl) ? h : hl)) / (2 * s * cs) * VE;
-      const gn = ((isNaN(hu) ? h : hu) - (isNaN(hd) ? h : hd)) / (2 * s * cs) * VE;  // dh/dN
+      const hc = isNaN(hn(c, r)) ? h : hn(c, r);
+      const hl = hn(c - s, r), hr = hn(c + s, r), hu = hn(c, r - s), hd = hn(c, r + s);
+      const gx = ((isNaN(hr) ? hc : hr) - (isNaN(hl) ? hc : hl)) / (2 * s * cs) * VE;
+      const gn = ((isNaN(hu) ? hc : hu) - (isNaN(hd) ? hc : hd)) / (2 * s * cs) * VE;  // dh/dN
       // y = f(x, z); z = -N  ->  normal = (-fx, 1, -fz) = (-gx, 1, gn)
       const l = Math.hypot(gx, 1, gn);
       nor[k * 3] = -gx / l; nor[k * 3 + 1] = 1 / l; nor[k * 3 + 2] = gn / l;
+      sh[k] = valid[k] ? shadowAt(c, r, h) : 1;
+      ao[k] = valid[k] ? aoAt(c, r, h) : 1;
+      edge[k] = valid[k] ? smoothstep(0, 20, EDGE[r * T.nx + c]) : 0;   // 0 at the border, 1 from 4 km inside
     }
   }
   const idx = [];
@@ -279,6 +367,9 @@ function buildTerrain(c0, r0, c1, r1, step) {
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   g.setAttribute('aIce', new THREE.BufferAttribute(ice, 1));
+  g.setAttribute('aSh', new THREE.BufferAttribute(sh, 1));
+  g.setAttribute('aAO', new THREE.BufferAttribute(ao, 1));
+  g.setAttribute('aEdge', new THREE.BufferAttribute(edge, 1));
   g.setIndex(pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
   g.computeBoundingSphere();
   return g;
@@ -312,7 +403,7 @@ function hatchPattern(ctx, sp) {
   const c = document.createElement('canvas');
   c.width = c.height = sp;
   const x = c.getContext('2d');
-  x.strokeStyle = 'rgba(165,215,255,0.32)';
+  x.strokeStyle = 'rgba(40,105,175,0.38)';
   x.lineWidth = Math.max(1, sp / 7);
   x.beginPath(); x.moveTo(0, sp); x.lineTo(sp, 0); x.moveTo(-sp, sp); x.lineTo(sp, -sp); x.moveTo(0, 2 * sp); x.lineTo(2 * sp, 0); x.stroke();
   return ctx.createPattern(c, 'repeat');
@@ -339,14 +430,14 @@ function paintWindow(win, W, Hh, opts) {
   // 1) base for every glacier (= "no thickness data" unless covered below)
   const hatch = hatchPattern(ctx, opts.hatch);
   if (S.mode === 'model') {               // ice volume carries the information: only footprints + outlines
-    for (const g of list) { pathFor(ctx, g, X, Y); ctx.fillStyle = 'rgba(70,140,220,0.16)'; ctx.fill('evenodd'); }
+    for (const g of list) { pathFor(ctx, g, X, Y); ctx.fillStyle = 'rgba(70,140,210,0.20)'; ctx.fill('evenodd'); }
     const ms0 = mask.width / W; mctx.fillStyle = '#fff';
     for (const g of list) { pathFor(mctx, g, (E) => X(E) * ms0, (N) => Y(N) * ms0); mctx.fill('evenodd'); }
     return { color, mask };
   }
   for (const g of list) {
     pathFor(ctx, g, X, Y);
-    ctx.fillStyle = S.layers.nodata ? 'rgba(55,120,205,0.26)' : 'rgba(55,120,205,0.08)';
+    ctx.fillStyle = S.layers.nodata ? 'rgba(120,170,220,0.30)' : 'rgba(120,170,220,0.10)';
     ctx.fill('evenodd');
     if (S.layers.nodata) { ctx.fillStyle = hatch; ctx.fill('evenodd'); }
   }
@@ -383,7 +474,7 @@ function paintWindow(win, W, Hh, opts) {
   ctx.drawImage(fld, 0, 0);
   // 3) outlines
   ctx.lineWidth = opts.line;
-  ctx.strokeStyle = 'rgba(150,225,255,0.95)';
+  ctx.strokeStyle = 'rgba(25,95,170,0.9)';
   for (const g of list) { pathFor(ctx, g, X, Y); ctx.stroke(); }
   // mask for the translucent ice layer
   const ms = mask.width / W;
@@ -434,27 +525,7 @@ function buildOverview(border) {
   overview.shell.renderOrder = 2;
   scene.add(overview.shell);
 
-  // national border, draped + flat copy as "scan bed"
-  const seg = [], flat = [];
-  for (const poly of border.features[0].geometry.coordinates) for (const ring of poly) {
-    const pts = densify(ring, 300);
-    for (let i = 0; i < pts.length - 1; i++) {
-      const [e1_, n1_] = pts[i], [e2, n2] = pts[i + 1];
-      seg.push(sx(e1_), surfaceY(e1_, n1_) + 0.03, sz(n1_), sx(e2), surfaceY(e2, n2) + 0.03, sz(n2));
-      flat.push(sx(e1_), -0.5, sz(n1_), sx(e2), -0.5, sz(n2));
-    }
-  }
-  borderLines = lines(seg, 0x9dffd8, 0.65);
-  scene.add(borderLines);
-  scene.add(lines(flat, 0x8f88e0, 0.45));
-  // base grid (10 km)
-  const grid = [];
-  const ex0 = Math.floor(sx(T.x_first_centre) / 10) * 10, ex1 = Math.ceil(sx(T.x_first_centre + T.nx * T.cell_m) / 10) * 10;
-  const ez0 = Math.floor(sz(T.y_first_centre) / 10) * 10, ez1 = Math.ceil(sz(T.y_first_centre - T.ny * T.cell_m) / 10) * 10;
-  for (let x = ex0; x <= ex1; x += 10) grid.push(x, -0.52, ez0, x, -0.52, ez1);
-  for (let z = ez0; z <= ez1; z += 10) grid.push(ex0, -0.52, z, ex1, -0.52, z);
-  scene.add(lines(grid, 0x6a64c0, 0.30));
-
+  // no border line: the relief fades into the background at the edge of the data (vEdge)
   buildPoints();
 }
 
@@ -498,7 +569,7 @@ function lines(arr, color, opacity) {
 function buildPoints() {
   const C = thMeta.cell_m, [gx0, gy0] = thMeta.grid_origin_lv95;
   const p = [], c = [], k = [];
-  const col = new THREE.Color(), lost = new THREE.Color(0x8d99ab);
+  const col = new THREE.Color(), lost = new THREE.Color(0x7d858f);
   for (let i = 0; i < cells.length; i += 4) {
     const kind = cells[i + 3] & 3;
     if (kind === 2) continue;
@@ -516,7 +587,7 @@ function buildPoints() {
   g.setAttribute('kind', new THREE.Float32BufferAttribute(k, 1));
   ptsMesh = new THREE.Points(g, new THREE.ShaderMaterial({
     vertexShader: ptsVS, fragmentShader: ptsFS, transparent: true, depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     uniforms: { uScale: { value: 800 }, uShowM: { value: 1 }, uShowL: { value: 1 }, uFog: fogU, uFogR: fogR },
   }));
   ptsMesh.renderOrder = 3;
@@ -557,17 +628,16 @@ const iceFS = /* glsl */`
     n = normalize(n + 0.035 * vec3(sin(vW.x * 47.0 + t) + sin(vW.z * 31.0 - t * 1.3), 0.0,
                                    cos(vW.z * 43.0 + t * 0.8) + sin((vW.x + vW.z) * 23.0 + t)));
     vec3 v = normalize(cameraPosition - vW);
-    vec3 L = normalize(vec3(-0.55, 0.62, -0.56));
+    vec3 L = ${SUN_GLSL};
     // Beer-Lambert: deeper ice absorbs more -> deeper blue, less see-through
-    // glowing liquid: thin ice = faint teal, thick ice = bright cyan-white core
     float ab = 1.0 - exp(-vT / 160.0);
-    vec3 edgeC = vec3(0.05, 0.45, 0.70), coreC = vec3(0.32, 0.82, 1.0);
-    vec3 col = mix(edgeC, coreC, ab) * (0.32 + 0.30 * ab) * (0.75 + 0.3 * max(dot(n, L), 0.0));
+    vec3 thin = vec3(0.56, 0.80, 0.97), deep = vec3(0.05, 0.33, 0.72);
+    vec3 col = mix(thin, deep, ab) * (0.82 + 0.28 * max(dot(n, L), 0.0));
     float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0);
     float spec = pow(max(dot(n, normalize(L + v)), 0.0), 80.0);
-    float a = clamp(0.22 + 0.55 * ab + 0.25 * fr, 0.0, 0.88);
-    float rim = smoothstep(35.0, 2.0, vT);  // thin margins glow like wet edges
-    vec3 rgb = col * a + vec3(0.2, 0.85, 1.0) * fr * 0.30 + vec3(0.85, 1.0, 1.0) * spec * 0.45 + vec3(0.3, 1.0, 0.85) * rim * 0.30;
+    float a = clamp(0.46 + 0.46 * ab + 0.15 * fr, 0.0, 0.94);
+    float rim = smoothstep(30.0, 2.0, vT);                 // thin margins: lighter, glassy edge
+    vec3 rgb = col * a + vec3(0.80, 0.92, 1.0) * rim * 0.22 * a + vec3(1.0) * spec * 0.25;
     float d = length(cameraPosition - vW);
     float f = (1.0 - smoothstep(uFogR.x, uFogR.y, d)) * uOn;
     gl_FragColor = vec4(rgb * f, a * f);
@@ -593,10 +663,10 @@ const ghostFS = /* glsl */`
   void main() {
     if (vGap < 3.0) discard;
     float hm = vW.y / uVE * 1000.0;
-    float a = 0.06 * smoothstep(3.0, 80.0, vGap);
+    float a = 0.10 * smoothstep(3.0, 80.0, vGap);
     float d = length(cameraPosition - vW);
     a *= (1.0 - smoothstep(uFogR.x, uFogR.y, d)) * uOn;
-    gl_FragColor = vec4(vec3(0.20, 0.95, 0.80) * a, a);
+    gl_FragColor = vec4(vec3(0.35, 0.62, 0.86) * a, a);
   }`;
 let iceMesh, ghostMesh;
 const ghostU = { value: new Array(12).fill(1) };
@@ -664,7 +734,7 @@ function buildIce() {
   iceMesh.renderOrder = 1;
   ghostMesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
     vertexShader: ghostVS, fragmentShader: ghostFS, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     uniforms: { uR: ratioU, uG: ghostU, uOn: iceOnU, uVE: { value: VE }, uFog: fogU, uFogR: fogR },
   }));
   ghostMesh.frustumCulled = false;
@@ -747,18 +817,18 @@ function drawTimeline() {
   for (const r of rows) {
     if (r[2] == null) continue;
     const h = Math.abs(r[2]) * k;
-    bars += `<rect data-y="${r[0]}" x="${(X(r[0]) - bw / 2).toFixed(1)}" y="${(r[2] < 0 ? z0 : z0 - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0.8, h).toFixed(1)}" fill="${r[2] < 0 ? '#ff8a3d' : '#4d9fff'}"/>`;
+    bars += `<rect data-y="${r[0]}" x="${(X(r[0]) - bw / 2).toFixed(1)}" y="${(r[2] < 0 ? z0 : z0 - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0.8, h).toFixed(1)}" fill="${r[2] < 0 ? '#d4733a' : '#3d84cc'}"/>`;
   }
   const line = rows.map((r, i) => `${i ? 'L' : 'M'}${X(r[0]).toFixed(1)},${VY(r[3]).toFixed(1)}`).join('');
   let ax = '';
-  for (let y = 1920; y <= 2020; y += 10) ax += `<text class="tl-ax" x="${X(y)}" y="${Hh + 14}" text-anchor="middle">${y}</text><line x1="${X(y)}" x2="${X(y)}" y1="${Hh + 2}" y2="${Hh + 5}" stroke="rgba(170,215,235,.3)"/>`;
-  svg.innerHTML = `<path d="${line}L${X(Y1)},${Hh}L${X(Y0)},${Hh}Z" fill="rgba(111,214,255,.07)"/>
-    <line x1="0" x2="${W}" y1="${z0}" y2="${z0}" stroke="rgba(170,215,235,.25)"/>
+  for (let y = 1920; y <= 2020; y += 10) ax += `<text class="tl-ax" x="${X(y)}" y="${Hh + 14}" text-anchor="middle">${y}</text><line x1="${X(y)}" x2="${X(y)}" y1="${Hh + 2}" y2="${Hh + 5}" stroke="rgba(20,30,40,.25)"/>`;
+  svg.innerHTML = `<path d="${line}L${X(Y1)},${Hh}L${X(Y0)},${Hh}Z" fill="rgba(40,110,180,.07)"/>
+    <line x1="0" x2="${W}" y1="${z0}" y2="${z0}" stroke="rgba(20,30,40,.2)"/>
     <g id="tl-bars">${bars}</g>
-    <path d="${line}" fill="none" stroke="#8fe3ff" stroke-width="1.3"/>
+    <path d="${line}" fill="none" stroke="#1f5f99" stroke-width="1.3"/>
     ${ax}
-    <line id="tl-cur" y1="-4" y2="${Hh + 2}" stroke="#fff" stroke-width="1"/>
-    <circle id="tl-dot" r="3" fill="#fff"/>`;
+    <line id="tl-cur" y1="-4" y2="${Hh + 2}" stroke="#14191d" stroke-width="1"/>
+    <circle id="tl-dot" r="3" fill="#14191d"/>`;
   TL = { X, VY, W };
   drawCursor(Math.round(S.year));
 }
@@ -828,7 +898,7 @@ function setHover(g) {
   if (S.hover === g) return;
   S.hover = g;
   if (hoverLine) { scene.remove(hoverLine); hoverLine.geometry.dispose(); hoverLine = null; }
-  if (g && g !== S.selected && S.mode !== 'model') { hoverLine = outlineOf(g, 0xffffff, 0.75, 0.07); scene.add(hoverLine); }
+  if (g && g !== S.selected && S.mode !== 'model') { hoverLine = outlineOf(g, 0x0f5fa8, 0.75, 0.07); scene.add(hoverLine); }
   canvas.style.cursor = g ? 'pointer' : '';
 }
 
@@ -842,7 +912,7 @@ function pickGround(clientX, clientY) {
   const top = ySc(T.z_max) + 0.1;
   let t = 0;
   if (o.y > top) { if (d.y >= 0) return null; t = (o.y - top) / -d.y; }
-  const stepBase = Math.max(0.05, controls.getDistance() / 900);
+  const stepBase = Math.max(0.05, vDist() / 900);
   let prev = t;
   for (let i = 0; i < 6000; i++) {
     const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t;
@@ -877,7 +947,7 @@ function glacierAt(E, N) {
     if (ins) return g;
   }
   // tolerance for tiny glaciers at small scales: nearest label within a few pixels
-  const tol = controls.getDistance() * 6;      // metres
+  const tol = vDist() * 6;      // metres
   let best = null, bd = tol;
   for (const g of G) {
     const [le, ln] = g.label;
@@ -890,7 +960,7 @@ function glacierAt(E, N) {
 // ------------------------------------------------------------------ camera moves
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 function flyTo(target, position, ms = 1700) {
-  S.fly = { t0: performance.now(), ms, fromT: controls.target.clone(), fromP: camera.position.clone(), toT: target, toP: position };
+  S.fly = { t0: performance.now(), ms, fromT: controls.target.clone(), fromP: virtualEye(), toT: target, toP: position };
 }
 function viewFor(center, dist, polar, azimuth) {
   const p = new THREE.Vector3().setFromSphericalCoords(dist, polar, azimuth).add(center);
@@ -898,7 +968,7 @@ function viewFor(center, dist, polar, azimuth) {
 }
 function homeView() {
   const wKm = T.nx * T.cell_m / 1000, hKm = T.ny * T.cell_m / 1000;
-  const vf = THREE.MathUtils.degToRad(camera.fov), hf = 2 * Math.atan(Math.tan(vf / 2) * camera.aspect);
+  const vf = THREE.MathUtils.degToRad(FOV), hf = 2 * Math.atan(TAN * aspect);
   const target = new THREE.Vector3(-6, 0.8, S.mode3d ? 10 : 6);
   const dist = Math.max((wKm * 0.66) / Math.tan(hf / 2), (hKm * (S.mode3d ? 0.5 : 0.78)) / Math.tan(vf / 2));
   const polar = S.mode3d ? 0.86 : 0.0001;
@@ -912,7 +982,7 @@ function focusGlacier(g, fromSearch = false) {
   S.selected = g;
   setHover(null);
   if (selLine) { scene.remove(selLine); selLine.geometry.dispose(); }
-  selLine = outlineOf(g, 0xffffff, 1, 0.08);
+  selLine = outlineOf(g, 0x0f5fa8, 1, 0.08);
   selLine.visible = S.mode !== 'model';
   scene.add(selLine);
   buildDetail(g);
@@ -945,7 +1015,7 @@ function setMode(is3d) {
   controls.mouseButtons.RIGHT = is3d ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
   controls.touches.ONE = is3d ? THREE.TOUCH.ROTATE : THREE.TOUCH.PAN;
   const t = controls.target.clone();
-  const dist = camera.position.distanceTo(t);
+  const dist = vDist();
   const sph = new THREE.Spherical().setFromVector3(camera.position.clone().sub(t));
   flyTo(t, viewFor(t, dist, is3d ? 0.9 : 0.0001, is3d ? sph.theta : 0), 1100);
   document.querySelector('.hint').textContent = is3d
@@ -1024,11 +1094,11 @@ function drawRamp() {
   // the modelled ice uses Beer-Lambert absorption (same formula as the ice shader)
   const ci = $('ramp-ice');
   if (ci) {
-    const x = ci.getContext('2d'), sh = new THREE.Color(0.05, 0.45, 0.70), dp = new THREE.Color(0.55, 0.92, 1.0);
+    const x = ci.getContext('2d'), sh = new THREE.Color(0.56, 0.80, 0.97), dp = new THREE.Color(0.05, 0.33, 0.72);
     for (let i = 0; i < ci.width; i++) {
       const ab = 1 - Math.exp(-(i / (ci.width - 1) * RAMP_MAX) / 160);
       col.copy(sh).lerp(dp, ab);
-      x.fillStyle = css(col, 0.35 + 0.6 * ab); x.clearRect(i, 0, 1, ci.height); x.fillRect(i, 0, 1, ci.height);
+      x.fillStyle = css(col, 0.46 + 0.46 * ab); x.clearRect(i, 0, 1, ci.height); x.fillRect(i, 0, 1, ci.height);
     }
   }
   document.querySelectorAll('.ramp-ax').forEach((ax) => {
@@ -1041,7 +1111,7 @@ const labelEls = new Map();
 const v3 = new THREE.Vector3();
 function updateLabels() {
   const W = canvas.clientWidth, Hh = canvas.clientHeight;
-  const dist = controls.getDistance();
+  const dist = vDist();
   const minArea = dist > 250 ? 15 : dist > 120 ? 4 : dist > 40 ? 1.5 : 0.6;
   const blocks = ['info', 'legend-box', 'stats-box', 'top-box', 'tools-box'].map((id) => $(id)).filter((el) => el && !el.hidden).map((el) => el.getBoundingClientRect());
   const placed = [];
@@ -1165,10 +1235,10 @@ function resize() {
   renderer.setSize(w, h, false);
   composer.setPixelRatio(renderer.getPixelRatio());
   composer.setSize(w, h);
-  camera.aspect = w / h;
+  aspect = w / h;
+  camera.left = -aspect; camera.right = aspect; camera.top = 1; camera.bottom = -1;
   camera.updateProjectionMatrix();
   if (MB) drawTimeline();
-  if (ptsMesh) ptsMesh.material.uniforms.uScale.value = h * renderer.getPixelRatio() / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
 }
 
 // ------------------------------------------------------------------ loop
@@ -1179,9 +1249,10 @@ function frame(now) {
   timeU.value += dt;
   if (S.fly) {
     const f = S.fly, k = Math.min(1, (now - f.t0) / f.ms), e = ease(k);
-    controls.target.lerpVectors(f.fromT, f.toT, e);
-    camera.position.lerpVectors(f.fromP, f.toP, e);
-    camera.position.y += Math.sin(Math.PI * e) * f.fromP.distanceTo(f.toP) * 0.12;
+    const t = new THREE.Vector3().lerpVectors(f.fromT, f.toT, e);
+    const eye = new THREE.Vector3().lerpVectors(f.fromP, f.toP, e);
+    eye.y += Math.sin(Math.PI * e) * f.fromP.distanceTo(f.toP) * 0.12;
+    setView(t, eye);
     if (k >= 1) S.fly = null;
   }
   // time: playback, smooth year, ratios, smooth mode / depth changes
@@ -1200,13 +1271,10 @@ function frame(now) {
   if (yr !== S.shownYear) { S.shownYear = yr; renderYear(yr); } else drawCursor(yr);
   controls.update();
   // never let the camera dip into the relief
-  const ground = surfaceY(lvE(camera.position.x), lvN(camera.position.z), -10) + 0.25;
-  if (camera.position.y < ground) camera.position.y = ground;
-  const d = controls.getDistance();
-  fogR.value.set(d * 1.15, d * 3.2);
-  // scan band sweeps north -> south across the current view
-  const span = Math.max(20, d * 1.2);
-  scanU.value = controls.target.z - span + ((timeU.value * span * 0.18) % (2 * span));
+  // points keep their ground size (orthographic: pixels per km = zoom * height / 2)
+  if (ptsMesh) ptsMesh.material.uniforms.uScale.value = camera.zoom * canvas.clientHeight * renderer.getPixelRatio() / 2 * CAM_R;
+  const d = vDist();
+  fogR.value.set(CAM_R + d * 0.6, CAM_R + d * 2.8);   // orthographic: depth is measured from the far eye
   composer.render();
   if (++labelTick % 3 === 0) updateLabels();
 }
@@ -1218,7 +1286,8 @@ function frame(now) {
     MB = mb; ICE = iceMeta; iceCells = new Int16Array(iceBuf);
     T = manifest.terrain;
     thMeta = manifest.thickness;
-    H = new Int16Array(terrainBuf);
+    H = smoothTerrain(new Int16Array(terrainBuf));
+    edgeDistance();
     cells = new Int16Array(cellBuf);
     E0 = T.x_first_centre + (T.nx - 1) * T.cell_m / 2;
     N0 = T.y_first_centre - (T.ny - 1) * T.cell_m / 2;
@@ -1245,8 +1314,7 @@ function frame(now) {
     drawTimeline();
     renderYear(Y1); S.shownYear = Y1;
     const v = homeView();
-    controls.target.copy(v.target);
-    camera.position.copy(viewFor(v.target, v.pos.distanceTo(v.target) * 1.5, 0.35, -0.35));
+    setView(v.target, viewFor(v.target, v.pos.distanceTo(v.target) * 1.5, 0.35, -0.35));
     goHome(2600);
     requestAnimationFrame(frame);
     $('loading').classList.add('done');
