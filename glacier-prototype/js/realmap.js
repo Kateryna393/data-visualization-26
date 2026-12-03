@@ -17,6 +17,10 @@ const DATA = 'data-web/';
 // theme: dark grey (default) or light; set on <body> by the inline script in index.html
 // (?theme=light / ?theme=dark, remembered in localStorage)
 const DARK = document.body.classList.contains('dark');
+// embed mode (story.html): the map is a live background, driven by the page around it;
+// no dock, no own input, a lower camera with more sky
+const EMBED = new URLSearchParams(location.search).has('embed');
+if (EMBED) document.body.classList.add('embed');
 const BG = DARK ? new THREE.Color(0.150, 0.158, 0.170) : new THREE.Color(0.815, 0.826, 0.840);       // mid tone of the sky (loading screen, charts)
 // Sky: a soft grey gradient, darker at the top and misty light towards the horizon, like a
 // black-and-white mountain photograph. The same function colours the background (final pass) and
@@ -69,6 +73,8 @@ const S = {
   mode: 'model',            // 'model' = ice through time, 'meas' = measured snapshot
   year: 2026, target: 2026, playing: false, shownYear: null,
   compare: false, cmp: 1915,    // comparison year: the orange shell shows the ice lost since then
+  climate: false,           // Climate mode: the map is tinted by the Swiss-mean summer temperature anomaly
+  paused: false,            // embed: nothing is drawn while the story page covers the map
 };
 const Y0 = 1915, Y1 = 2026;
 let ICE, iceCells, MB, Hice;   // ice model meta, Int16 cells, mass balance, ice grid on the 200 m terrain
@@ -77,6 +83,27 @@ let G = [];                 // glaciers
 let cells;                  // Int16Array thickness cells
 let thMeta;
 let CLIMATE = [];            // optional temperature series (data-web/climate.json lists them)
+// MeteoSwiss Swiss summer (JJA) temperature: [year, anomaly vs 1961-1990, JJA mean] or null
+const TSER = () => CLIMATE.find((c) => c.id === 'ch_summer');
+function tempAt(y) {
+  const t = TSER(); if (!t) return null;
+  const r = t.values.find((v) => v[0] === y);
+  return r && r[1] != null ? r : null;
+}
+// one colour scale for the warming stripes and the Climate tint, anomaly in °C:
+// cool blues below 0, neutral grey at 0, warm orange to red above (clamped at -2 and +5)
+const CLIM_STOPS = [[-2, [0.20, 0.42, 0.74]], [-1, [0.43, 0.63, 0.83]], [0, [0.56, 0.58, 0.61]],
+  [1.5, [0.91, 0.64, 0.42]], [3, [0.87, 0.41, 0.25]], [5, [0.70, 0.15, 0.14]]];
+function climRGB(a) {
+  const S0 = CLIM_STOPS;
+  if (a <= S0[0][0]) return S0[0][1];
+  for (let i = 1; i < S0.length; i++) if (a <= S0[i][0]) {
+    const [x0, c0] = S0[i - 1], [x1, c1] = S0[i], k = (a - x0) / (x1 - x0);
+    return c0.map((v, j) => v + (c1[j] - v) * k);
+  }
+  return S0[S0.length - 1][1];
+}
+const fmtA = (a) => (a > 0 ? '+' : a < 0 ? '−' : '±') + Math.abs(a).toFixed(1) + ' °C';
 
 // ------------------------------------------------------------------ loading
 const loadBar = $('load-bar'), loadTxt = $('load-txt');
@@ -275,8 +302,13 @@ function blendAltiIntoDHM(f) {
 
 // ------------------------------------------------------------------ renderer
 const canvas = $('scene');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+// No MSAA on the canvas: the scene is drawn into the composer's target (which has none), and the
+// canvas only receives the final full-screen pass, so canvas MSAA cost memory and did nothing.
+// Pixel ratio at most 1.5: on Retina screens 2.0 meant 4x the pixels of the window; with the grain
+// and haze the difference to 1.5 is hardly visible, the GPU work drops by about 45%.
+const PR_MAX = 1.5;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true });
+renderer.setPixelRatio(Math.min(PR_MAX, window.devicePixelRatio));
 renderer.setClearColor(0x000000, 0);                      // transparent: the final pass paints the sky behind
 renderer.toneMapping = THREE.NoToneMapping;
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace;   // shaders write display colours directly
@@ -301,15 +333,14 @@ composer.addPass(new RenderPass(scene, camera));
 // and a faint darkening of the corners, as in an analogue print
 const viewHU = { value: 1 };
 const grainPass = new ShaderPass({
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) } },
+  uniforms: { tDiffuse: { value: null }, uSky: { value: null }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) } },
   vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float uTime; uniform vec2 uRes; varying vec2 vUv;
-    ${SKY_GLSL}
+    uniform sampler2D tDiffuse; uniform sampler2D uSky; uniform float uTime; uniform vec2 uRes; varying vec2 vUv;
     float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main() {
       vec4 s = texture2D(tDiffuse, vUv);
-      vec3 col = s.rgb + skyFull(vUv * uRes, uRes.y, uTime) * (1.0 - s.a);
+      vec3 col = s.rgb + texture2D(uSky, vUv).rgb * (1.0 - s.a);    // sky (see skyRT)
       // warm light from the low western sun, glowing through the haze in the upper left
       // (over sky and relief alike, so the horizon keeps no seam)
       vec2 sq = (vUv - vec2(0.08, 0.95)) * vec2(uRes.x / uRes.y, 1.0);
@@ -327,6 +358,7 @@ const grainPass = new ShaderPass({
 });
 composer.addPass(grainPass);
 controls.enableDamping = true;
+if (EMBED) { controls.enabled = false; controls.maxPolarAngle = 1.5; }   // driven by the story page only
 controls.dampingFactor = 0.08;
 controls.screenSpacePanning = false;
 controls.minDistance = 2.5 / DK;
@@ -365,6 +397,8 @@ const terrainFS = /* glsl */`
   uniform vec3 uFog; uniform vec2 uFogR; uniform float uVE; uniform float uTime; uniform float uScan; uniform float uViewH;
   uniform sampler2D uPhoto; uniform vec4 uPB; uniform float uPOn;   // grayscale orthophoto (SWISSIMAGE), bounds x0, zN, x1, zS
   uniform sampler2D uCH; uniform sampler2D uCHW; uniform vec4 uCB;  // Switzerland from the vector border
+  uniform sampler2D uSky; uniform vec2 uSkyRes;   // the sky of this frame (skyRT), full drawing-buffer size
+  uniform vec3 uClim; uniform float uClimOn;   // Climate mode: one colour for the Swiss-mean summer anomaly of the year
   varying vec3 vW; varying vec3 vN; varying float vH; varying float vIce; varying float vSh; varying float vAO; varying float vEdge;
   ${ROCK_GLSL}
   ${SKY_GLSL}
@@ -379,7 +413,7 @@ const terrainFS = /* glsl */`
     float inCHs = smoothstep(0.25, 0.60, chT.b);
     float edge = max(isl.a, min(isl.r, isl.g) * inCHs);
     if (edge < 0.004) discard;
-    vec3 fogc = skyFull(gl_FragCoord.xy, uViewH, uTime);
+    vec3 fogc = texture2D(uSky, gl_FragCoord.xy / uSkyRes).rgb;   // same sky as behind the relief, no seam
     // overview: 200 m normals from a texture; close-up: normals of the fine surface per vertex
     // overview: 200 m normals from a texture; close-up: per-vertex normals of the fine surface,
     // easing into the overview normals at the edge of the close-up window (no visible rectangle)
@@ -456,6 +490,15 @@ const terrainFS = /* glsl */`
     // split toning, as in a toned print: light faces slightly warm, shadows cool blue-grey
     float lum = dot(col, vec3(0.299, 0.587, 0.114));
     col *= mix(vec3(0.90, 0.95, 1.06), vec3(1.035, 1.0, 0.945), smoothstep(0.22, 0.80, lum));
+    // Climate mode: the relief is coloured (brightness kept) by ONE value for the whole country,
+    // the Swiss-mean summer anomaly of the year; strongest on Swiss land, faint outside, not on the
+    // ice bed, and the ice itself is a separate layer that stays untouched
+    if (uClimOn > 0.001) {
+      vec3 lw = vec3(0.299, 0.587, 0.114);
+      float l = dot(col, lw);
+      vec3 tc = mix(vec3(l), uClim * (l / max(dot(uClim, lw), 1e-3)), 0.5);   // half-saturated, same brightness
+      col = mix(col, tc, uClimOn * mix(0.10, 0.45, inCH) * (1.0 - ice));
+    }
     // atmosphere: aerial perspective with distance, mist in the low valleys
     float d = length(cameraPosition - vW);
     col = mix(col, fogc, 0.52 * smoothstep(uFogR.x, uFogR.y, d));
@@ -826,12 +869,30 @@ const islGeo = { value: new THREE.Vector4() }, islSize = { value: new THREE.Vect
 const timeU = { value: 0 }, scanU = { value: 0 };
 const carveU = { value: 1 }, iceXU = { value: 1 }, iceOnU = { value: 1 };
 const ratioU = { value: new Array(12).fill(1) };
+const climU = { value: new THREE.Color(0.56, 0.58, 0.61) }, climOnU = { value: 0 };   // Climate tint colour, strength 0..1
+// The sky with its drifting clouds is drawn once per frame at half resolution into a texture; the
+// final pass (behind the relief) and the terrain haze both read it. Before, every pixel computed the
+// cloud noise twice. The clouds are soft, so half resolution with linear filtering looks the same.
+const skyRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+const skyTexU = { value: skyRT.texture }, skyResU = { value: new THREE.Vector2(1, 1) };
+const skyScene = new THREE.Scene(), skyCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+{
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    uniforms: { uRes: skyResU, uTime: timeU }, depthTest: false, depthWrite: false,
+    vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+    fragmentShader: `uniform vec2 uRes; uniform float uTime; varying vec2 vUv;
+      ${SKY_GLSL}
+      void main() { gl_FragColor = vec4(skyFull(vUv * uRes, uRes.y, uTime), 1.0); }`,
+  }));
+  m.frustumCulled = false; skyScene.add(m);
+}
+grainPass.uniforms.uSky.value = skyRT.texture;
 function terrainMaterial(tex, bounds, offset = false, fine = false) {
   return new THREE.ShaderMaterial({
     vertexShader: terrainVS, fragmentShader: terrainFS,
     uniforms: { uTex: { value: tex }, uB: { value: bounds }, uFog: fogU, uFogR: fogR, uVE: { value: VE }, uTime: timeU, uScan: scanU, uViewH: viewHU,
       uPhoto: photoU, uPB: photoB, uPOn: photoOn, uCH: chU, uCHW: chwU, uCB: chB,
-      uCarve: carveU, uIceX: iceXU, uIsl: { value: islTex }, uNrm: { value: nrmTex }, uIG: islGeo, uIS: islSize, uFine: { value: fine ? 1 : 0 } },
+      uCarve: carveU, uIceX: iceXU, uIsl: { value: islTex }, uNrm: { value: nrmTex }, uIG: islGeo, uIS: islSize, uFine: { value: fine ? 1 : 0 }, uClim: climU, uClimOn: climOnU, uSky: skyTexU, uSkyRes: skyResU },
     polygonOffset: offset, polygonOffsetFactor: offset ? -2 : 0, polygonOffsetUnits: offset ? -4 : 0,
   });
 }
@@ -974,6 +1035,12 @@ function buildOverview(border) {
   overview.shell = new THREE.Mesh(shellGeo, shellMaterial(overview.maskTex, b, overview.cut));
   overview.shell.renderOrder = 2;
   scene.add(overview.shell);
+  // the overview arrays (~100 MB) are never changed after this: keep them only on the GPU
+  // (bounds computed now, while the arrays still exist; three.js would otherwise do it lazily)
+  shellGeo.computeBoundingSphere(); shellGeo.computeBoundingBox(); geo.computeBoundingBox();
+  const drop = function () { this.array = null; };
+  for (const a of Object.values(geo.attributes)) a.onUpload(drop);
+  geo.index.onUpload(drop); shellGeo.index.onUpload(drop);
 
   buildPoints();
 }
@@ -1311,6 +1378,7 @@ function renderYear(yr) {
   $('s-water-k').textContent = lost > 0.05 ? `≈ ${fmt(yrs)} ${Math.round(yrs) === 1 ? 'year' : 'years'} of Swiss public water supply` : `no ice lost since ${b}`;
   $('s-mb').textContent = r[2] == null ? 'mass balance not given' : `mass balance ${r[2] > 0 ? '+' : r[2] < 0 ? '−' : ''}${fmt(Math.abs(r[2]), 2)} m w.e.`;
   drawCursor(yr);
+  renderTemp(yr);
   if (S.selected) renderModelInfo(S.selected, yr);
 }
 
@@ -1318,16 +1386,13 @@ function renderYear(yr) {
 // series is in data-web/climate.json; otherwise the row says so), mass balance bars, volume line
 let TL = null;
 const ROWS = [
-  { id: 'ch_summer', label: 'Switzerland · summer temperature', kind: 'stripes', h: 12 },
+  { id: 'ch_summer', label: 'Switzerland · summer temperature (Jun–Aug)', short: 'CH summer temp.', kind: 'stripes', h: 10 },
   { id: 'global_summer', label: 'Global · summer temperature', kind: 'stripes', h: 12 },
   { id: 'mb', label: 'Annual glacier mass balance · m w.e.', kind: 'bars', h: 34 },
   { id: 'vol', label: 'Remaining ice volume · km³', kind: 'line', h: 26 },
 ];
-function stripeColor(a, m) {        // blue (cool) -> neutral -> orange (warm), symmetric around 0
-  const t = Math.max(-1, Math.min(1, a / m));
-  const c0 = [0.42, 0.45, 0.48], cb = [0.24, 0.52, 0.80], co = [0.875, 0.502, 0.365];
-  const c = t < 0 ? cb : co, k = Math.abs(t);
-  return `rgb(${c0.map((v, i) => Math.round((v + (c[i] - v) * k) * 255)).join(',')})`;
+function stripeColor(a) {            // the shared scale (climRGB): blue (cool) -> grey -> orange -> red (warm)
+  return `rgb(${climRGB(a).map((v) => Math.round(v * 255)).join(',')})`;
 }
 const INK = DARK ? '230,233,236' : '20,25,29';
 // footer switch: reloads with the other theme (the shaders are built for one theme)
@@ -1350,20 +1415,20 @@ function drawTimeline() {
   const rows = MB.catchments.Switzerland;
   const X = (y) => 6 + (y - Y0) / (Y1 - Y0) * (W - 12);
   const bw = Math.max(1, (W - 12) / (Y1 - Y0) - 1.5);
-  let out = '', y0 = 0, VY = null;
+  let out = '', y0 = 0, VY = null, top_ = '';
   for (const R of VIS) {
     const top = y0 + 11;
-    out += `<text class="tl-k" x="0" y="${y0 + 7}">${R.label}</text>`;
+    out += `<text class="tl-k" x="0" y="${y0 + 7}">${R.short && W < 520 ? R.short : R.label}</text>`;
     if (R.kind === 'stripes') {
       const ser = CLIMATE.find((c) => c.id === R.id);
       if (!ser) {
         out += `<rect x="6" y="${top}" width="${W - 12}" height="${R.h}" fill="none" stroke="rgba(${INK},.18)" stroke-dasharray="2 3"/>
           <text class="tl-na" x="${W / 2}" y="${top + R.h - 3}" text-anchor="middle">${W < 640 ? 'no series yet · nothing invented' : 'no series in the project yet · see data-templates/ (nothing is drawn instead of invented values)'}</text>`;
       } else {
-        const m = Math.max(...ser.values.map((v) => Math.abs(v[1]))) || 1;
         for (const [yy, a] of ser.values) if (yy >= Y0 && yy <= Y1 && a != null)
-          out += `<rect data-y="${yy}" class="tl-s" x="${(X(yy) - bw / 2 - 0.75).toFixed(1)}" y="${top}" width="${(bw + 1.5).toFixed(1)}" height="${R.h}" fill="${stripeColor(a, m)}"/>`;
-        out += `<text class="tl-src" x="${W}" y="${y0 + 7}" text-anchor="end">${ser.source || ''}${ser.reference ? ' · anomaly vs ' + ser.reference : ''}</text>`;
+          out += `<rect data-y="${yy}" class="tl-s" x="${(X(yy) - bw / 2 - 0.75).toFixed(1)}" y="${top}" width="${(bw + 1.5).toFixed(1)}" height="${R.h}" fill="${stripeColor(a)}"/>`;
+        // the selected year: JJA mean and anomaly (filled in by renderYear)
+        if (R.id === 'ch_summer') top_ += `<text class="tl-src tl-t" id="tl-temp" x="${W}" y="${y0 + 7}" text-anchor="end"></text>`;
       }
     } else if (R.kind === 'bars') {
       const z0 = top + R.h * 0.32, k = R.h * 0.68 / 3.2;
@@ -1387,9 +1452,16 @@ function drawTimeline() {
   svg.innerHTML = `<defs><linearGradient id="tl-vol" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${DARK ? '#6fa6d6' : '#3f78a6'}" stop-opacity="${DARK ? '.30' : '.26'}"/><stop offset="1" stop-color="#3f78a6" stop-opacity="0"/></linearGradient></defs><rect id="tl-span" y="0" height="${Hh}" fill="rgba(223,128,93,.07)"/>${out}${ax}
     <line id="tl-cmp" y1="0" y2="${Hh}" stroke="#df805d" stroke-width="1" stroke-dasharray="2 2"/>
     <line id="tl-cur" y1="0" y2="${Hh + 3}" stroke="${DARK ? '#e6e9ec' : '#14191d'}" stroke-width="1"/>
-    <circle id="tl-dot" r="4" fill="${DARK ? '#e6e9ec' : '#14191d'}" stroke="${DARK ? '#1d2228' : '#f7f5f1'}" stroke-width="2"/>`;
+    <circle id="tl-dot" r="4" fill="${DARK ? '#e6e9ec' : '#14191d'}" stroke="${DARK ? '#1d2228' : '#f7f5f1'}" stroke-width="2"/>${top_}`;
   TL = { X, VY, W, Hh };
   drawCursor(Math.round(S.year));
+  renderTemp(Math.round(S.year));
+}
+function renderTemp(yr) {
+  const el = $('tl-temp'); if (!el) return;
+  const t = tempAt(yr), ref = TSER() && TSER().reference;
+  el.textContent = !t ? `${yr} · no value` : TL && TL.W < 640 ? `${t[2].toFixed(1)} °C · ${fmtA(t[1])}`
+    : `${yr} · ${t[2].toFixed(1)} °C · ${fmtA(t[1])} vs ${ref} · MeteoSwiss`;
 }
 function drawCursor(yr) {
   if (!TL) return;
@@ -1400,7 +1472,11 @@ function drawCursor(yr) {
   const xb = TL.X(cmpYear()), cm = $('tl-cmp'), sp = $('tl-span');
   cm.setAttribute('x1', xb); cm.setAttribute('x2', xb); cm.style.display = S.compare ? '' : 'none';
   sp.setAttribute('x', Math.min(x, xb)); sp.setAttribute('width', Math.abs(x - xb)); sp.style.display = S.compare ? '' : 'none';
-  for (const el of $('tl-chart').querySelectorAll('[data-y]')) el.setAttribute('opacity', +el.dataset.y <= yr ? 1 : 0.25);
+  S.cursorAt = S.year;
+  if (TL.opYr !== yr) {           // the dimmed years change only with the year
+    TL.opYr = yr;
+    for (const el of $('tl-chart').querySelectorAll('[data-y]')) el.setAttribute('opacity', +el.dataset.y <= yr ? 1 : 0.25);
+  }
 }
 
 // detail patch at full 200 m resolution with a sharp local texture
@@ -1632,7 +1708,7 @@ function outlineOf(g, color, opacity, lift) {
 function setHover(g) {
   if (S.hover === g) return;
   S.hover = g;
-  if (hoverLine) { scene.remove(hoverLine); hoverLine.geometry.dispose(); hoverLine = null; }
+  if (hoverLine) { scene.remove(hoverLine); hoverLine.geometry.dispose(); hoverLine.material.dispose(); hoverLine = null; }
   if (g && g !== S.selected && S.mode !== 'model') { hoverLine = outlineOf(g, 0x1f6fa8, 0.75, 0.07); scene.add(hoverLine); }
   canvas.style.cursor = g ? 'pointer' : '';
 }
@@ -1724,6 +1800,9 @@ function homeView() {
   if (S.mode3d) {
     const target = new THREE.Vector3(sx(2641000), ySc(2300), sz(1126000));
     const dist = 125 * Math.pow(Math.max(1, 1.45 / aspect), 0.6);   // portrait screens: further back, but not by the full ratio
+    // embed: a lower, more distant eye aimed above the peaks, so the Alps sit in the lower part
+    // of the frame under a wide sky (as in a mountain photograph)
+    if (EMBED) { target.y += 22; return { target, pos: viewFor(target, dist * 0.70, 1.45, HOME_AZ) }; }
     return { target, pos: viewFor(target, dist, HOME_POLAR, HOME_AZ) };
   }
   const wKm = T.nx * T.cell_m / 1000, hKm = T.ny * T.cell_m / 1000;
@@ -1749,7 +1828,7 @@ function glacierAxis(g) {
 function focusGlacier(g, fromSearch = false) {
   S.selected = g;
   setHover(null);
-  if (selLine) { scene.remove(selLine); selLine.geometry.dispose(); }
+  if (selLine) { scene.remove(selLine); selLine.geometry.dispose(); selLine.material.dispose(); }
   selLine = outlineOf(g, 0x1f6fa8, 1, 0.08);
   selLine.visible = S.mode !== 'model';
   scene.add(selLine);
@@ -1770,7 +1849,7 @@ function focusGlacier(g, fromSearch = false) {
 }
 function clearSelection() {
   S.selected = null;
-  if (selLine) { scene.remove(selLine); selLine.geometry.dispose(); selLine = null; }
+  if (selLine) { scene.remove(selLine); selLine.geometry.dispose(); selLine.material.dispose(); selLine = null; }
   clearDetail();
   buildHomeDetail();
   $('info').hidden = true;
@@ -2003,6 +2082,12 @@ function wire() {
     cy.disabled = !S.compare;
     S.shownYear = null;
   };
+  // Climate mode on / off (the map returns to its normal look when off)
+  $('clim').onclick = () => {
+    S.climate = !S.climate;
+    $('clim').classList.toggle('on', S.climate); $('clim').setAttribute('aria-pressed', S.climate);
+    $('clim-note').hidden = !S.climate;
+  };
   cy.addEventListener('change', () => {
     S.cmp = Math.max(Y0, Math.min(Y1, Math.round(+cy.value || Y0)));
     cy.value = S.cmp; S.shownYear = null;
@@ -2077,7 +2162,8 @@ function wire() {
     const rc = yr.getBoundingClientRect();
     const y = Math.round(Y0 + Math.max(0, Math.min(1, (e.clientX - rc.left - 7) / (rc.width - 14))) * (Y1 - Y0));
     const r = rowAt(y);
-    tip.innerHTML = `${y} · ${r[2] == null ? '–' : (r[2] > 0 ? '+' : '') + r[2].toFixed(2) + ' m w.e.'} · ${r[3].toFixed(1)} km³`;
+    const t = tempAt(y);
+    tip.innerHTML = `${y}${t ? ` · summer ${t[2].toFixed(1)} °C (${fmtA(t[1])})` : TSER() ? ' · no temperature' : ''} · ${r[2] == null ? '–' : (r[2] > 0 ? '+' : '') + r[2].toFixed(2) + ' m w.e.'} · ${r[3].toFixed(1)} km³`;
     tip.style.left = (e.clientX - rc.left) + 'px'; tip.hidden = false;
   });
   yr.addEventListener('pointerleave', () => { tip.hidden = true; });
@@ -2098,6 +2184,9 @@ function resize() {
   const pr = renderer.getPixelRatio();
   viewHU.value = Math.round(h * pr);
   grainPass.uniforms.uRes.value.set(Math.round(w * pr), Math.round(h * pr));
+  skyResU.value.set(Math.round(w * pr), Math.round(h * pr));
+  skyRT.setSize(Math.max(1, Math.round(w * pr / 2)), Math.max(1, Math.round(h * pr / 2)));
+  poke();
   aspect = w / h;
   camera.aspect = aspect;
   camera.updateProjectionMatrix();
@@ -2105,7 +2194,26 @@ function resize() {
 }
 
 // ------------------------------------------------------------------ loop
-let last = performance.now(), labelTick = 0;
+// Render on demand: full frame rate only while something changes (camera, year, a mode fading,
+// fly-to, playback, input, close-up refining); otherwise a slow idle rate, enough for the drifting
+// clouds and the film grain (which changes 12 times a second anyway). Nothing is drawn while the
+// tab is hidden, and a background window idles even slower.
+let last = performance.now(), labelTick = 0, lastRender = -1e9, activeUntil = 0, labelsSettled = false, sig = [];
+const ACTIVE_MS = 1000 / 62, IDLE_MS = 1000 / 12, BLUR_MS = 1000 / 4;
+function poke(ms = 700) { activeUntil = Math.max(activeUntil, performance.now() + ms); }
+function changed() {             // what the picture depends on, compared with the last frame
+  const e = camera.matrixWorld.elements, p = camera.projectionMatrix.elements, D = S.detail;
+  const cur = [e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10], e[12], e[13], e[14], p[0], p[5],
+    S.year, carveU.value, iceOnU.value, climOnU.value, scene.children.length, photoOn.value,
+    D ? D.queue.length : -1, D ? +D.ready : -1, overview.cut ? overview.cut.x : 0];
+  let d = cur.length !== sig.length;
+  for (let i = 0; !d && i < cur.length; i++) if (cur[i] !== sig[i]) d = true;
+  sig = cur;
+  return d;
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = performance.now(); poke(); } });
+for (const ev of ['pointerdown', 'wheel', 'keydown', 'input', 'click', 'focus']) window.addEventListener(ev, () => poke(), { passive: true, capture: true });
+canvas.addEventListener('pointermove', () => poke(400), { passive: true });
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -2120,14 +2228,20 @@ function frame(now) {
   } else S.year += (S.target - S.year) * Math.min(1, dt * 6);
   if (Math.abs(S.target - S.year) < 0.002) S.year = S.target;
   updateRatios(S.year);
+  // Climate tint: colour of the anomaly between the two neighbouring years (smooth in playback)
+  climOnU.value += ((S.climate && TSER() ? 1 : 0) - climOnU.value) * Math.min(1, dt * 4);
+  if (climOnU.value > 0.001) {
+    const y0 = Math.floor(S.year), a0 = tempAt(y0), a1 = tempAt(Math.min(Y1, y0 + 1)) || a0;
+    if (a0) climU.value.setRGB(...climRGB(a0[1] + (a1[1] - a0[1]) * (S.year - y0)));
+  }
   const model = S.mode === 'model';
   carveU.value += ((model ? 1 : 0) - carveU.value) * Math.min(1, dt * 4);
   iceOnU.value += ((model ? 1 : 0) - iceOnU.value) * Math.min(1, dt * 4);
   shellOn.value = 1 - carveU.value;
   const yr = Math.round(S.year);
-  if (yr !== S.shownYear) { S.shownYear = yr; renderYear(yr); } else drawCursor(yr);
-  if (S.mode3d && !S.fly) controls.maxPolarAngle = polarLimit(controls.getDistance());
-  if (!S.fly) {
+  if (yr !== S.shownYear) { S.shownYear = yr; renderYear(yr); } else if (S.year !== S.cursorAt) drawCursor(yr);
+  if (S.mode3d && !S.fly && !EMBED) controls.maxPolarAngle = polarLimit(controls.getDistance());
+  if (!S.fly && !EMBED) {
     // zoom out only a little beyond the start view, and keep the centre over Switzerland,
     // so the edge of the relief stays out of sight
     const hv = homeView();
@@ -2146,8 +2260,28 @@ function frame(now) {
   if (ptsMesh) ptsMesh.material.uniforms.uScale.value = canvas.clientHeight * renderer.getPixelRatio() / (2 * TAN);
   fogR.value.set(d * 0.8, d * 2.3);
   updateDetailLOD();
+  if (changed()) poke();
+  if (document.hidden || S.paused) return;
+  const active = now < activeUntil || S.playing || S.fly;
+  // at most ~60 frames a second while active (a 120 Hz screen would otherwise double the work)
+  if (now - lastRender < (active ? ACTIVE_MS : document.hasFocus() ? IDLE_MS : BLUR_MS)) return;
+  lastRender = now;
+  // layers that are fully faded out are not drawn at all (their shaders already make them invisible)
+  const iceVis = iceOnU.value > 0.01, shellVis = shellOn.value > 0.002;
+  iceMesh.visible = ghostMesh.visible = iceVis;
+  overview.shell.visible = shellVis;
+  if (ptsMesh) { const u = ptsMesh.material.uniforms; ptsMesh.visible = u.uShowM.value + u.uShowL.value > 0; }
+  if (S.detail) for (const c of S.detail.chunks) {
+    if (c.shell) c.shell.visible = shellVis;
+    if (c.ice) c.ice.visible = c.ghost.visible = iceVis;
+  }
+  renderer.setRenderTarget(skyRT);
+  renderer.render(skyScene, skyCam);
+  renderer.setRenderTarget(null);
   composer.render();
-  if (++labelTick % 3 === 0) updateLabels();
+  // labels follow the camera and the year; when nothing moves they are placed once and left alone
+  if (active) { labelsSettled = false; if (++labelTick % 3 === 0) updateLabels(); }
+  else if (!labelsSettled) { labelsSettled = true; updateLabels(); }
 }
 
 // ------------------------------------------------------------------ init
@@ -2214,7 +2348,10 @@ function frame(now) {
         drawTimeline();
       }
     } catch (e) { console.warn('climate series not loaded', e); }
-    window.__map = { S, G, focusGlacier, setMode, goHome, camera, controls, setYear, setPlaying, setDataMode };
+    $('clim-box').hidden = !TSER();    // no series -> no Climate mode (nothing invented)
+    window.__map = { S, G, focusGlacier, setMode, goHome, camera, controls, setYear, setPlaying, setDataMode,
+      clearSelection, setPaused: (on) => { S.paused = on; if (!on) poke(); }, ready: true };
+    if (EMBED) window.parent.postMessage({ type: 'map-ready' }, location.origin);
   } catch (err) {
     console.error(err);
     loadTxt.textContent = location.protocol === 'file:'

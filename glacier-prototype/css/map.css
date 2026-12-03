@@ -150,6 +150,15 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .cmp-box input { width: 52px; padding: 2px 0; background: transparent; border: 0; border-bottom: 1px solid var(--rule); font-size: 12px; font-variant-numeric: tabular-nums; -moz-appearance: textfield; }
 .cmp-box input:disabled { color: var(--ink-3); }
 .cmp-box input::-webkit-inner-spin-button { opacity: .4; }
+.clim-box { display: grid; gap: 6px; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; }
+.clim-box button { justify-self: start; color: var(--ink-3); padding: 2px 0; border-bottom: 1px solid transparent; }
+.clim-box button:hover { color: var(--ink); }
+.clim-box button.on { color: var(--ink); border-bottom-color: #d9744a; }
+.clim-note { margin: 0; max-width: 180px; font: 9.5px/1.35 var(--mono); letter-spacing: 0; text-transform: none; color: var(--ink-3); }
+.clim-ramp { display: block; width: 120px; height: 4px; margin-bottom: 5px; border-radius: 2px;
+  background: linear-gradient(90deg, rgb(51,107,189), rgb(110,161,212) 14%, rgb(143,148,156) 29%, rgb(232,163,107) 50%, rgb(222,105,64) 71%, rgb(179,38,36)); }
+.tl-t { fill: var(--ink-2); font-variant-numeric: tabular-nums; paint-order: stroke; stroke: rgba(240,239,236,.92); stroke-width: 4px; stroke-linejoin: round; }
+body.dark .tl-t { stroke: rgba(27,31,36,.92); }
 .tl { position: relative; align-self: end; }
 #tl-chart { display: block; width: 100%; overflow: visible; }
 .tl-k { font: 400 9.5px var(--font); letter-spacing: .14em; text-transform: uppercase; fill: var(--ink-3); }
@@ -227,6 +236,9 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
   .dock { grid-template-columns: 1fr; gap: 6px; height: auto; padding: 12px 14px 8px; border-radius: 16px; bottom: 30px; }
   .foot { left: var(--g); right: var(--g); bottom: 8px; text-align: center; }
   .dock-l { border-right: 0; padding-bottom: 0; grid-template-columns: auto 1fr; align-items: center; }
+  .clim-box { grid-column: 1 / -1; grid-template-columns: auto 1fr; align-items: center; column-gap: 10px; }
+  .clim-note { max-width: none; }
+  .clim-ramp { display: none; }
   .year { font-size: 30px; }
   .play { width: 36px; height: 36px; }
   .info { left: var(--g); right: var(--g); width: auto; top: 98px; max-height: 40vh; }
@@ -265,3 +277,9 @@ body.dark .panel { background: rgba(28,32,37,.97); }
    hidden. Remove class="clean" from <body> to bring it back. */
 body.clean .top, body.clean .legend, body.clean .stats, body.clean .info,
 body.clean .labels, body.clean .coords, body.clean .tip { display: none !important; }
+
+/* embed mode (story.html drives the map as a live background): only the relief, no interface */
+body.embed .dock, body.embed .foot, body.embed .vignette, body.embed .loading, body.embed .labels,
+body.embed .coords, body.embed .tip, body.embed .top, body.embed .legend, body.embed .stats,
+body.embed .info, body.embed .panel { display: none !important; }
+body.embed #scene { cursor: default; }

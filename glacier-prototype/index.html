@@ -16,7 +16,7 @@
     // theme before anything is drawn: ?theme=light|dark, else the last choice, else dark grey
     (function () {
       var t = 'dark';
-      try { t = new URLSearchParams(location.search).get('theme') || localStorage.getItem('theme') || 'dark'; localStorage.setItem('theme', t); } catch (e) {}
+      try { var q = new URLSearchParams(location.search); t = q.get('theme') || localStorage.getItem('theme') || 'dark'; if (!q.has('embed')) localStorage.setItem('theme', t); } catch (e) {}   // the story's embedded map does not change the saved choice
       if (t !== 'light') document.body.classList.add('dark');
     })();
   </script>
@@ -126,6 +126,10 @@
         <button id="cmp" aria-pressed="false">Compare with</button>
         <label><span class="sr">Comparison year</span><input id="cmp-year" type="number" min="1915" max="2026" value="1915" disabled></label>
       </div>
+      <div class="clim-box" id="clim-box" hidden>
+        <button id="clim" aria-pressed="false" title="Tint the map by the Swiss summer temperature anomaly">Climate</button>
+        <p class="clim-note" id="clim-note" hidden><i class="clim-ramp" aria-hidden="true"></i>Colour = Swiss-mean summer anomaly vs 1961–1990, not local temperature</p>
+      </div>
     </div>
     <div class="tl">
       <svg id="tl-chart" preserveAspectRatio="none"></svg>
@@ -149,8 +153,8 @@
   <div class="panel" id="climate" hidden>
     <button class="x" aria-label="Close">×</button>
     <h3>Climate</h3>
-    <p>The two temperature rows above the mass balance are ready for the MeteoSwiss Swiss summer temperature and a global summer series (e.g. NASA GISTEMP). Neither series is in the project yet, so the rows stay empty rather than showing invented values.</p>
-    <p>To add one, put a file in <code>data-web/</code> in the format of <code>data-templates/temperature_summer_template.json</code> and list it in <code>data-web/climate.json</code>.</p>
+    <p>The stripes above the mass balance are the MeteoSwiss area-mean summer temperature of Switzerland (June–August), as the anomaly against the 1961–1990 mean: blue cooler, orange and red warmer. <b>Climate</b> in the timeline tints the map with the same colour for the selected year. It is one value for the whole country, not local temperatures.</p>
+    <p>A global series is not in the project, so no global row is shown.</p>
   </div>
 
   <div class="panel sources" id="sources" hidden>
@@ -164,7 +168,7 @@
       <li><span class="tag tag-meas">GLAMOS</span> <b>Volume, area, mass balance</b> GLAMOS Swisswide glacier mass balance, release 2026 (national and 10 catchments, 1915–2026): field observations extrapolated by GLAMOS to all glaciers.</li>
       <li><span class="tag tag-model">model</span> <b>Ice through time</b> There are no yearly thickness maps. The 2023 reference thickness uses the GLAMOS measurements (brought to 2023 with the catchment volume change since the survey year) and, elsewhere, a volume–area estimate (V = 0.034·A<sup>1.375</sup>) with a dome shape, scaled so the total equals the GLAMOS 2023 volume (47.6 km³). For each year the thickness is multiplied by that catchment's volume ratio V(year) / V(2023). Outlines stay at 2023. The blue colour shows the thickness of this model (deeper blue = thicker), with fine lines every 50 m of thickness; the glacier volumes next to the names come from it too. The pale glass shell is the modelled ice surface of 1915 (or of the comparison year): it shows lost volume, not a former outline, because no older outlines are in the project. It shows the national and regional trend, not the history of an individual glacier.</li>
       <li><b>Water</b> ice → water ×0.9; Swiss public water supply 0.931 km³/year (SVGW 2022).</li>
-      <li><b>Temperature</b> not in the project yet; see Climate.</li>
+      <li><b>Temperature</b> MeteoSwiss, area-mean temperatures of Switzerland (CHTM 1.4, doi:10.18751/Climate/Timeseries/CHTM/1.4): column <code>jja</code> (June–August) for 1915–2026, as the anomaly against the 1961–1990 mean (12.1 °C). Prepared by <code>tools/prepare_climate.py</code>; the original file is unchanged. The Climate tint is this one national value per year, not a map of local temperatures.</li>
       <li>Everything is in CH1903+ / LV95 (EPSG:2056). Coordinate marks: WGS84 graticule converted with the swisstopo approximate formulas. Converted by <code>tools/prepare_data.py</code> and <code>tools/prepare_terrain_ext.py</code>; original files are unchanged.</li>
     </ul>
   </div>

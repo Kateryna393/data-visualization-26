@@ -1,0 +1,128 @@
+/* The Unseen · story page. A black-and-white mountain photograph as the mood: a grey sky, white
+   type, tiny uppercase labels; the data chapters lie on "snow" (warm off-white) with dark ink.
+   Colour only where it carries data: ice blue, and blue / orange for cooler / warmer, gain / loss. */
+:root {
+  --snow: #ecebe8;
+  --ink: #1c1e21;
+  --ink-2: rgba(28, 30, 33, .66);
+  --ink-3: rgba(28, 30, 33, .42);
+  --rule: rgba(28, 30, 33, .14);
+  --ice: #3a74a8;
+  --warm: #cf6a3f;
+  --font: "Helvetica Neue", Inter, Helvetica, Arial, sans-serif;
+  --fade: 34vh;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: #8a8f94; color: var(--ink); font: 13px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+b { font-weight: 500; }
+
+/* the map behind everything */
+.map { position: fixed; inset: 0; z-index: 0; background: linear-gradient(#7d8287, #b9bcbf); }
+.map iframe { width: 100%; height: 100%; border: 0; display: block; pointer-events: none; }
+/* a little darker at the top so the white type reads, as in the photograph's sky */
+.shade { position: fixed; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(rgba(52, 56, 62, .42), rgba(52, 56, 62, .10) 46%, rgba(52, 56, 62, 0) 70%); }
+
+/* top corners */
+.top { position: fixed; z-index: 5; left: 0; right: 0; top: 0; display: flex; justify-content: space-between;
+  padding: 22px clamp(16px, 4vw, 48px); font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
+  color: #fff; transition: color .4s; pointer-events: none; }
+body.ink .top { color: var(--ink); }
+
+main { position: relative; z-index: 2; }
+.ch { position: relative; }
+.cap { margin: 0; font-size: 10px; letter-spacing: .09em; text-transform: uppercase; color: var(--ink-2); }
+.cap.center { text-align: center; max-width: 640px; margin: 0 auto; }
+.faint { opacity: .75; }
+section.on-map .cap { color: rgba(255, 255, 255, .86); }
+
+/* 00 · hero */
+.hero { height: 100vh; height: 100svh; display: flex; flex-direction: column; align-items: center; padding-top: 15vh; color: #fff; text-align: center; }
+.mark { width: clamp(84px, 11vw, 132px); height: auto; filter: drop-shadow(0 6px 30px rgba(40, 44, 50, .18)); animation: rise 1.4s .3s cubic-bezier(.2, .7, .2, 1) both; }
+.name { margin: 26px 0 0; font-size: 11px; font-weight: 400; letter-spacing: .02em; }
+.lede { margin: 28px 16px 0; max-width: 600px; font-size: 10.5px; line-height: 1.5; letter-spacing: .05em; text-transform: uppercase; color: #fff; }
+.lede b { font-weight: 500; }
+.cue { position: absolute; bottom: 26px; font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 255, 255, .8); animation: bob 2.4s ease-in-out infinite; }
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } }
+@keyframes bob { 50% { transform: translateY(5px); opacity: .5; } }
+
+/* 01 · time */
+.time { height: 340vh; }
+.time .sticky { position: sticky; top: 0; height: 100vh; height: 100svh; }
+/* a soft dark veil under the caption, so the white type reads over the light relief */
+.time .sticky::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(0deg, rgba(34,38,44,.55), rgba(34,38,44,.18) 34%, rgba(34,38,44,0) 52%); }
+.time-cap { position: absolute; left: clamp(16px, 4vw, 48px); bottom: 92px; color: #fff; }
+.t-year { margin: 6px 0 0; font-size: clamp(64px, 10vw, 128px); font-weight: 200; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.t-line { margin: 10px 0 12px; font-size: 13px; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.t-line b { font-size: 22px; font-weight: 300; }
+.sep { opacity: .5; padding: 0 4px; }
+.t-axis { position: absolute; left: clamp(16px, 4vw, 48px); right: clamp(16px, 4vw, 48px); bottom: 44px; display: flex; align-items: center; gap: 12px;
+  font-size: 9.5px; letter-spacing: .1em; color: rgba(255, 255, 255, .85); font-variant-numeric: tabular-nums; }
+.t-axis i { flex: 1; height: 1px; background: rgba(255, 255, 255, .35); position: relative; }
+.t-axis b { position: absolute; left: 0; top: -1px; height: 3px; width: 0; background: #fff; border-radius: 2px; }
+
+/* the snow chapters: the map dissolves into them from above (and back out at the end) */
+.snow { background: linear-gradient(rgba(236, 235, 232, 0), var(--snow) var(--fade)); padding-top: calc(var(--fade) + 40px); }
+.snow + .snow { background: var(--snow); padding-top: 40px; margin-top: -2px; }   /* overlap: no sub-pixel seam onto the map */
+.snow.fade-out { background: linear-gradient(var(--snow) calc(100% - var(--fade)), rgba(236, 235, 232, 0)); padding-bottom: calc(var(--fade) + 20px); }
+.snow + .snow.fade-out { background: linear-gradient(var(--snow) calc(100% - var(--fade)), rgba(236, 235, 232, 0)); }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 40px) 90px; }
+.corners { display: flex; justify-content: space-between; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2);
+  padding-bottom: 14px; border-bottom: 1px solid var(--rule); margin-bottom: clamp(40px, 8vh, 80px); }
+.big { margin: 0; text-align: center; font-size: clamp(72px, 12vw, 156px); font-weight: 200; line-height: .95; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+.big small, .mid small { font-size: .2em; font-weight: 400; letter-spacing: .04em; margin-left: .4em; color: var(--ink-2); vertical-align: .9em; }
+.mid { margin: 0 0 6px; font-size: clamp(34px, 4.4vw, 52px); font-weight: 200; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.mid small { font-size: .3em; vertical-align: .7em; }
+
+.fig { margin: clamp(48px, 9vh, 88px) 0 0; }
+.fig.narrow { max-width: 620px; margin-left: auto; margin-right: auto; }
+.fig .cap { margin-bottom: 10px; }
+.fig .chart + .cap { margin-top: 26px; }
+.chart { position: relative; width: 100%; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.note { margin: 14px 0 0; font-size: 12px; line-height: 1.55; color: var(--ink-2); max-width: 620px; }
+.note b { color: var(--ink); }
+
+.trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(16px, 4vw, 48px); margin-top: clamp(48px, 9vh, 80px); padding-top: 22px; border-top: 1px solid var(--rule); }
+
+/* chart text: text inks only (never the series colour) */
+.ax { font: 9.5px var(--font); fill: var(--ink-3); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.lab { font: 10px var(--font); fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+.lab-b { font: 500 10.5px var(--font); fill: var(--ink); font-variant-numeric: tabular-nums; }
+.grid { stroke: var(--rule); stroke-width: 1; }
+.zero { stroke: var(--ink-3); stroke-width: 1; }
+.cross { stroke: var(--ink); stroke-width: 1; pointer-events: none; }
+.hit { fill: transparent; cursor: crosshair; }
+.legend { display: flex; gap: 18px; margin: 0 0 8px; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
+.legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+
+.tip { position: fixed; z-index: 10; pointer-events: none; padding: 6px 10px; border-radius: 6px; background: var(--ink); color: #f2f1ee;
+  font-size: 11px; line-height: 1.4; font-variant-numeric: tabular-nums; white-space: nowrap; transform: translate(-50%, calc(-100% - 12px)); box-shadow: 0 6px 18px -8px rgba(0, 0, 0, .5); }
+.tip b { font-weight: 500; }
+
+/* 05 · explore */
+.explore { height: 100vh; height: 100svh; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; text-align: center; color: #fff; padding-top: 17vh; }
+.explore .lede { margin-top: 18px; }
+.btn { margin-top: 30px; padding: 11px 22px; border-radius: 999px; background: #fff; color: var(--ink); text-decoration: none; font-size: 10px; letter-spacing: .12em; text-transform: uppercase;
+  box-shadow: 0 10px 30px -12px rgba(30, 34, 40, .5); transition: transform .2s; }
+.btn:hover { transform: translateY(-2px); }
+
+/* sources */
+.foot { padding-top: calc(var(--fade) + 20px); }
+.src { list-style: none; margin: 0 0 40px; padding: 0; display: grid; gap: 12px; max-width: 760px; font-size: 12px; line-height: 1.55; color: var(--ink-2); }
+.src b { color: var(--ink); margin-right: 6px; }
+
+@media (max-width: 720px) {
+  .trio { grid-template-columns: 1fr; }
+  .hero { padding-top: 13vh; }
+  .lede { font-size: 10px; }
+  .lede br { display: none; }
+  .time-cap { bottom: 84px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .mark, .cue { animation: none; }
+}

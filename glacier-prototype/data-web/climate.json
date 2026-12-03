@@ -1,4 +1,6 @@
 {
-  "note": "Optional temperature series for the chart rows of index.html. List file names (in data-web/) under 'series'. Each file follows data-templates/temperature_summer_template.json. Empty on purpose: no temperature data is in the project yet.",
-  "series": []
+  "note": "Temperature series for the timeline and the Climate mode (built by tools/prepare_climate.py).",
+  "series": [
+    "temperature_ch_summer.json"
+  ]
 }

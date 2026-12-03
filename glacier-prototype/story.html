@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Unseen · Swiss glaciers 1915–2026</title>
+  <meta name="description" content="How much ice the Swiss glaciers have lost since 1915, how fast, and how closely it follows the summer temperature. GLAMOS, MeteoSwiss and swisstopo data on a live 3D map.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 fill=%22%236f7479%22/%3E%3Cpath d=%22M3 13c1-3 2-6 4-7.5 1-.8 2-.2 2.3 1C9.8 8.5 10 11 10 14%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%222.2%22 stroke-linecap=%22round%22/%3E%3Ccircle cx=%2212%22 cy=%223.2%22 r=%221.6%22 fill=%22%23fff%22/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/story.css">
+</head>
+<body class="on-map">
+  <!-- the live 3D map (index.html in embed mode) lies behind the whole page; the story drives it -->
+  <div class="map" aria-hidden="true">
+    <iframe id="map" src="index.html?theme=light&amp;embed=1" title="3D map of the Swiss glaciers" tabindex="-1"></iframe>
+  </div>
+  <div class="shade" aria-hidden="true"></div>
+
+  <header class="top">
+    <span>The Unseen</span>
+    <span>1915 — 2026</span>
+  </header>
+
+  <main>
+    <!-- 00 · hero -->
+    <section class="ch on-map hero" id="hero" data-ch="hero">
+      <svg class="mark" viewBox="0 0 120 160" aria-hidden="true">
+        <circle cx="93" cy="20" r="13" fill="#fff"/>
+        <path d="M17 130 C 24 102, 35 70, 52 52 C 62 42, 73 49, 77 64 C 83 86, 84 110, 84 145" fill="none" stroke="#fff" stroke-width="23" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <h1 class="name">Swiss glaciers</h1>
+      <p class="lede">
+        Switzerland’s glaciers have lost <b data-k="pctLost">–</b> of their ice since 1915.<br>
+        This is how much, how fast, and how closely it follows the summer heat.<br>
+        Measured data from GLAMOS, MeteoSwiss and swisstopo.
+      </p>
+      <span class="cue">Scroll</span>
+    </section>
+
+    <!-- 01 · time: the scroll moves the year on the map -->
+    <section class="ch on-map time" id="time" data-ch="time">
+      <div class="sticky">
+        <div class="time-cap">
+          <p class="cap">01 · All Swiss glaciers</p>
+          <p class="t-year" id="t-year">1915</p>
+          <p class="t-line"><b id="t-vol">–</b> km³ of ice <span class="sep">·</span> <span id="t-pct">–</span></p>
+          <p class="cap faint">Map: Grosser Aletschgletscher · ice thickness modelled from GLAMOS volumes</p>
+        </div>
+        <div class="t-axis" aria-hidden="true"><span>1915</span><i><b id="t-bar"></b></i><span>2026</span></div>
+      </div>
+    </section>
+
+    <!-- 02 · how much -->
+    <section class="ch snow" id="much" data-ch="much">
+      <div class="wrap">
+        <div class="corners"><span>02</span><span>How much</span></div>
+        <p class="big"><span data-k="lostKm3">–</span><small>km³</small></p>
+        <p class="cap center">Ice lost 1915–2026 · <span data-k="pctLost">–</span> of the 1915 volume</p>
+        <figure class="fig">
+          <figcaption class="cap">Ice volume of all Swiss glaciers · km³</figcaption>
+          <div class="chart" id="c-volume"></div>
+        </figure>
+        <div class="trio">
+          <div><p class="mid"><span data-k="vol1">–</span><small>km³</small></p><p class="cap">Ice left in 2026, from <span data-k="vol0">–</span> km³ in 1915</p></div>
+          <div><p class="mid"><span data-k="areaPct">–</span></p><p class="cap">Glacier area, <span data-k="area0">–</span> → <span data-k="area1">–</span> km²</p></div>
+          <div><p class="mid"><span data-k="water">–</span><small>km³</small></p><p class="cap">Water from the lost ice ≈ <span data-k="waterYears">–</span> years of Swiss public water supply</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 · heat -->
+    <section class="ch snow" id="heat" data-ch="heat">
+      <div class="wrap">
+        <div class="corners"><span>03</span><span>Heat</span></div>
+        <p class="big"><span data-k="anomRecent">–</span><small>°C</small></p>
+        <p class="cap center">Mean summer temperature 2017–2026, above the 1961–1990 average (June–August, all Switzerland)</p>
+        <figure class="fig">
+          <figcaption class="cap">Summer temperature, one stripe per year · blue cooler, orange and red warmer than 1961–1990</figcaption>
+          <div class="chart" id="c-stripes"></div>
+        </figure>
+        <figure class="fig">
+          <figcaption class="cap">Summer temperature anomaly · °C</figcaption>
+          <div class="chart" id="c-anom"></div>
+          <figcaption class="cap">Annual glacier mass balance · metres of water equivalent (orange = loss, blue = gain)</figcaption>
+          <div class="chart" id="c-mb"></div>
+        </figure>
+        <figure class="fig narrow">
+          <figcaption class="cap">Each dot is one year: summer temperature anomaly against mass balance</figcaption>
+          <div class="chart" id="c-scatter"></div>
+          <p class="note">Warmer summers, more melt: every +1 °C of summer anomaly goes with <b data-k="slope">–</b> m w.e. of mass balance (linear fit, r = <span data-k="r">–</span>, <span data-k="nFit">–</span> years). A correlation, not a full model: winter snowfall matters too.</p>
+        </figure>
+      </div>
+    </section>
+
+    <!-- 04 · speed -->
+    <section class="ch snow fade-out" id="speed" data-ch="speed">
+      <div class="wrap">
+        <div class="corners"><span>04</span><span>Speed</span></div>
+        <p class="big"><span data-k="rateRecent">–</span><small>km³ / year</small></p>
+        <p class="cap center">Average ice loss 2017–2026 · <span data-k="factor">–</span> the 1915–2026 average · ≈ <span data-k="perDay">–</span> million m³ of ice a day</p>
+        <figure class="fig">
+          <figcaption class="cap">Ice volume lost per year, mean of each decade · km³ (below the line: the glaciers gained)</figcaption>
+          <div class="chart" id="c-decades"></div>
+          <p class="note">2026 alone: <b data-k="loss2026">–</b> km³ lost, mass balance <span data-k="mb2026">–</span> m w.e.</p>
+        </figure>
+        <figure class="fig">
+          <figcaption class="cap">Share of the 1915 ice volume lost by 2026, per river catchment</figcaption>
+          <div class="chart" id="c-catch"></div>
+          <p class="note">Thur is left out: its glaciers held less than 0.01 km³ in 1915.</p>
+        </figure>
+      </div>
+    </section>
+
+    <!-- 05 · explore -->
+    <section class="ch on-map explore" id="explore" data-ch="explore">
+      <p class="cap">05 · Explore</p>
+      <p class="lede">
+        Every glacier of the Swiss Glacier Inventory 2023 on the 3D relief.<br>
+        Ice through time, measured thickness, summer temperature, any two years compared.
+      </p>
+      <a class="btn" href="index.html">Open the map</a>
+    </section>
+
+    <footer class="snow foot" id="sources">
+      <div class="wrap">
+        <div class="corners"><span>Data</span><span>Nothing invented</span></div>
+        <ul class="src">
+          <li><b>Ice volume, area, mass balance</b> GLAMOS Swisswide glacier mass balance, release 2026, Switzerland and 10 catchments, 1915–2026. doi:10.18750/massbalance.swisswide.2026.r2026 · <a href="data-web/massbalance_swisswide.json">JSON</a></li>
+          <li><b>Summer temperature</b> MeteoSwiss, area-mean temperature of Switzerland (CHTM 1.4), June–August, anomaly vs 1961–1990 (mean <span data-k="refMean">–</span> °C). doi:10.18751/Climate/Timeseries/CHTM/1.4 · <a href="data-web/temperature_ch_summer.json">JSON</a></li>
+          <li><b>Map</b> swisstopo DHM200 and swissALTI3D relief, SWISSIMAGE aerial image, Swiss Glacier Inventory 2023 (GLAMOS / swisstopo), GLAMOS ice thickness. The ice on the map through time is a model: the 2023 thickness scaled with each catchment’s GLAMOS volume.</li>
+          <li><b>Water</b> ice → water ×0.9; Swiss public water supply 0.931 km³ a year (SVGW 2022).</li>
+          <li><b>Fit</b> least-squares line of annual mass balance on summer anomaly, every year with both values.</li>
+        </ul>
+        <p class="cap faint">The Unseen · data visualization · relief and aerial image © swisstopo</p>
+      </div>
+    </footer>
+  </main>
+
+  <div class="tip" id="tip" hidden></div>
+  <script type="module" src="js/story.js"></script>
+</body>
+</html>
