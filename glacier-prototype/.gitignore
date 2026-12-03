@@ -1,0 +1,3 @@
+# raw swissALTI3D tiles (large, re-download with tools/download_alti3d.py)
+data/terrain/swissalti3d_2m/
+data/aerial/swissimage_2m/

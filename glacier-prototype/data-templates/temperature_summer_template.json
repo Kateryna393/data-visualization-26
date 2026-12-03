@@ -1,0 +1,12 @@
+{
+  "id": "ch_summer",
+  "label": "Switzerland summer temperature",
+  "unit": "°C",
+  "kind": "anomaly",
+  "reference": "1961–1990",
+  "source": "MeteoSwiss, Swiss temperature mean (JJA)",
+  "values": [
+    [1915, null],
+    [1916, null]
+  ]
+}

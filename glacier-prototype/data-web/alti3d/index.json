@@ -1,0 +1,71 @@
+{
+ "source": "swisstopo swissALTI3D 2 m (survey years 2024, 2025)",
+ "source_tiles": 414,
+ "crs": "LV95 / EPSG:2056",
+ "dtype": "uint16-le, decimetres, 0 = no data",
+ "order": "row-major, north to south",
+ "tile_km": 8,
+ "levels": [
+  {
+   "level": 0,
+   "cell_m": 25,
+   "cells_per_tile": 320
+  },
+  {
+   "level": 1,
+   "cell_m": 50,
+   "cells_per_tile": 160
+  },
+  {
+   "level": 2,
+   "cell_m": 100,
+   "cells_per_tile": 80
+  }
+ ],
+ "coverage_lv95": [
+  2635000,
+  1136000,
+  2653000,
+  1159000
+ ],
+ "tiles": [
+  [
+   2632,
+   1152
+  ],
+  [
+   2640,
+   1152
+  ],
+  [
+   2648,
+   1152
+  ],
+  [
+   2632,
+   1144
+  ],
+  [
+   2640,
+   1144
+  ],
+  [
+   2648,
+   1144
+  ],
+  [
+   2632,
+   1136
+  ],
+  [
+   2640,
+   1136
+  ],
+  [
+   2648,
+   1136
+  ]
+ ],
+ "cells_with_data_l0": 662400,
+ "method": "level 0 = area-weighted mean of the 2 m heights per 25 m cell; higher levels = 2 x 2 means"
+}

@@ -1,0 +1,4 @@
+{
+  "note": "Optional temperature series for the chart rows of index.html. List file names (in data-web/) under 'series'. Each file follows data-templates/temperature_summer_template.json. Empty on purpose: no temperature data is in the project yet.",
+  "series": []
+}

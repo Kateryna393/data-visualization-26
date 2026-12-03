@@ -1,0 +1,21 @@
+{
+ "file": "aletsch_gray.jpg",
+ "source": "swisstopo SWISSIMAGE 10 cm, 2 m version (flight years 2023, 2024)",
+ "source_tiles": 414,
+ "crs": "LV95 / EPSG:2056",
+ "cell_m": 6,
+ "width": 3000,
+ "height": 3834,
+ "bounds_lv95": [
+  2635000,
+  1135996,
+  2653000,
+  1159000
+ ],
+ "order": "north up",
+ "method": "luminance 0.299 R + 0.587 G + 0.114 B; per flight year a linear brightness correction half way to the overall mean and spread; mean of 3 x 3 pixels (2 m) per 6 m pixel; JPEG quality 88",
+ "years": [
+  "2023",
+  "2024"
+ ]
+}

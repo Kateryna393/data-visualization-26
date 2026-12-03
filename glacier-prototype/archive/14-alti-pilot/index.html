@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Unseen · Swiss glaciers 1915–2026</title>
+  <meta name="description" content="A 3D atlas of the Swiss glaciers: how their ice thinned from 1915 to 2026, from swisstopo relief and GLAMOS data.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 fill=%22%230b0d0f%22/%3E%3Cpath d=%22M1 13 6 4l3 5 2-3 4 7z%22 fill=%22%2367bceb%22/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/map.css">
+  <script type="importmap">
+    { "imports": { "three": "./lib/three/three.module.min.js", "three/addons/": "./lib/three/" } }
+  </script>
+</head>
+<body>
+  <canvas id="scene" aria-label="3D relief of Switzerland with the glaciers of the Swiss Glacier Inventory 2023"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+  <div class="coords" id="coords" aria-hidden="true"></div>
+  <div class="labels" id="labels" aria-hidden="true"></div>
+
+  <header class="top" id="top-box">
+    <a class="brand" href="index.html">The Unseen</a>
+    <nav class="nav" aria-label="Sections">
+      <button data-nav="overview" class="on">Overview</button>
+      <button data-nav="glaciers">Glaciers</button>
+      <button data-nav="climate">Climate</button>
+      <button data-nav="data">Data</button>
+    </nav>
+    <div class="search">
+      <label><span class="sr">Find a glacier</span>
+        <input id="find" list="gl-list" placeholder="Find a glacier" autocomplete="off">
+      </label>
+      <button id="find-btn" aria-label="Find a glacier"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="m10.5 10.5 3.5 3.5" stroke="currentColor" stroke-width="1.2"/></svg></button>
+      <datalist id="gl-list"></datalist>
+    </div>
+  </header>
+
+  <section class="legend" id="legend-box" aria-label="Legend and map controls">
+    <p class="kicker">Swiss glaciers<br>1915 – 2026</p>
+    <p class="sub" id="sub-model">Ice thickness through time, modelled from GLAMOS volumes.</p>
+    <p class="sub" id="sub-meas" hidden><b id="n-gl">–</b> glaciers (SGI 2023); thickness where it was measured.</p>
+
+    <ul class="keys">
+      <li><i class="k-rock"></i>Terrain (rock)</li>
+      <li class="k-ice-row"><i class="k-ice"></i>Glacier ice (thickness)</li>
+    </ul>
+
+    <div id="leg-model">
+      <div class="ramp"><canvas class="ramp-c" id="ramp-ice" width="240" height="6"></canvas></div>
+      <div class="ramp-ax"></div>
+      <ul class="keys">
+        <li><i class="k-lost"></i>Ice lost since <span class="cmp-y">1915</span></li>
+      </ul>
+      <p class="tag tag-model">Modelled · not measured history</p>
+    </div>
+
+    <div id="leg-meas" hidden>
+      <div class="ramp"><canvas class="ramp-c" width="240" height="6"></canvas></div>
+      <div class="ramp-ax"></div>
+      <ul class="kinds">
+        <li><button data-layer="measured" class="on" aria-pressed="true"><i class="k-meas"></i>Measured<em>radar points, 50 m</em></button></li>
+        <li><button data-layer="interp" class="on" aria-pressed="true"><i class="k-int"></i>Interpolated<em>≤ 250 m from a point</em></button></li>
+        <li><button data-layer="nodata" class="on" aria-pressed="true"><i class="k-none"></i>No thickness data<em>outline only</em></button></li>
+        <li><button data-layer="lost" class="on" aria-pressed="true"><i class="k-old"></i>Outside today's outline<em>older surveys</em></button></li>
+      </ul>
+      <p class="tag tag-meas">Measured · surveys 1958–2019</p>
+    </div>
+
+    <div class="ctl">
+      <div class="seg" role="group" aria-label="What the ice layer shows">
+        <button id="m-model" class="on" aria-pressed="true">Through time</button>
+        <button id="m-meas" aria-pressed="false">Measured</button>
+      </div>
+      <div class="seg" role="group" aria-label="View">
+        <button id="v3d" class="on" aria-pressed="true">3D</button>
+        <button id="v2d" aria-pressed="false">2D</button>
+        <button id="reset" title="Back to the overview (R)">Reset</button>
+      </div>
+    </div>
+  </section>
+
+  <aside class="info" id="info" aria-live="polite" hidden>
+    <button class="x" id="info-close" aria-label="Close">×</button>
+    <p class="eyebrow" id="i-id"></p>
+    <h2 id="i-name"></h2>
+    <dl class="facts" id="i-facts"></dl>
+    <div class="th" id="i-model"></div>
+    <div class="th" id="i-th"></div>
+  </aside>
+
+  <section class="stats" id="stats-box" aria-label="All Swiss glaciers in the selected year" aria-live="polite">
+    <p class="s-k">All Swiss glaciers · <span id="s-year">2026</span></p>
+    <div class="s-row">
+      <p class="s-n"><span id="s-vol">–</span><small>km³</small></p>
+      <p class="s-l">Remaining ice volume</p>
+    </div>
+    <div class="s-row">
+      <p class="s-n"><span id="s-pct">–</span></p>
+      <p class="s-l">Ice volume since <span class="cmp-y">1915</span> · <b id="s-loss">–</b> <span id="s-loss-k">km³ lost</span></p>
+    </div>
+    <div class="s-row">
+      <p class="s-n"><span id="s-area">–</span><small>km²</small></p>
+      <p class="s-l">Glacier area <span class="s-d" id="s-area-d"></span></p>
+    </div>
+    <div class="s-row">
+      <p class="s-n"><span id="s-water">–</span><small>km³</small></p>
+      <p class="s-l">Water equivalent of the lost ice<br><span id="s-water-k"></span></p>
+    </div>
+    <p class="s-src">GLAMOS Swisswide r2026 · <span id="s-mb"></span></p>
+  </section>
+
+  <section class="dock" id="dock" aria-label="Timeline">
+    <div class="dock-l">
+      <div class="dock-play">
+        <button id="play" class="play" aria-label="Play">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path id="play-icon" d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>
+        </button>
+        <output id="year-out" class="year">2026</output>
+      </div>
+      <div class="cmp-box">
+        <button id="cmp" aria-pressed="false">Compare with</button>
+        <label><span class="sr">Comparison year</span><input id="cmp-year" type="number" min="1915" max="2026" value="1915" disabled></label>
+      </div>
+    </div>
+    <div class="tl">
+      <svg id="tl-chart" preserveAspectRatio="none"></svg>
+      <input id="year" type="range" min="1915" max="2026" step="1" value="2026" aria-label="Year">
+      <div class="tl-tip" id="tl-tip" hidden></div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span class="hint">Drag to rotate · right-drag to pan · scroll to zoom · click a glacier · space = play</span>
+  </footer>
+
+  <div class="panel pick" id="gl-pick" hidden>
+    <button class="x" aria-label="Close">×</button>
+    <h3>Largest glaciers</h3>
+    <ul id="gl-pick-list"></ul>
+  </div>
+
+  <div class="panel" id="climate" hidden>
+    <button class="x" aria-label="Close">×</button>
+    <h3>Climate</h3>
+    <p>The two temperature rows above the mass balance are ready for the MeteoSwiss Swiss summer temperature and a global summer series (e.g. NASA GISTEMP). Neither series is in the project yet, so the rows stay empty rather than showing invented values.</p>
+    <p>To add one, put a file in <code>data-web/</code> in the format of <code>data-templates/temperature_summer_template.json</code> and list it in <code>data-web/climate.json</code>.</p>
+  </div>
+
+  <div class="panel sources" id="sources" hidden>
+    <button class="x" id="src-close" aria-label="Close">×</button>
+    <h3>Data &amp; method</h3>
+    <ul>
+      <li><b>Relief</b> swisstopo DHM200 (200 m grid), shifted LV03 → LV95. Shown is everything DHM200 contains: Switzerland and a strip of real relief in the neighbouring countries, which stays paler and fades into the background where the data stop. Smoothed with a light Gaussian filter (about 200 m), which removes grid steps but no landforms. Close-ups are interpolated bicubically between the 200 m points: this makes the surface smooth but adds no detail that is not in the data. In the Aletsch area (about 18 × 23 km) the relief is swisstopo swissALTI3D (2 m, surveyed 2024/2025), averaged to 25 m and shown at 25, 50 or 100 m depending on the distance (level of detail); it blends into DHM200 at its edge. Vertical exaggeration ×<span id="ve"></span>. Shading: one soft sun from the west, with cast shadows and ambient occlusion computed from the relief, and filmic tone mapping. The fine stone grain is a surface material only and adds no landforms.</li>
+      <li><b>Glaciers</b> Swiss Glacier Inventory 2023 (GLAMOS / swisstopo): outlines and names. No ice is drawn outside Switzerland, because SGI and GLAMOS cover Swiss glaciers only.</li>
+      <li><span class="tag tag-meas">measured</span> <b>Ice thickness</b> GLAMOS ice thickness 2020 (Grab et al. 2021): <span id="src-pts"></span> radar points on <span id="src-gl"></span> glaciers, binned to 50 m. Interpolated only within 250 m of a measured cell.</li>
+      <li><span class="tag tag-meas">GLAMOS</span> <b>Volume, area, mass balance</b> GLAMOS Swisswide glacier mass balance, release 2026 (national and 10 catchments, 1915–2026): field observations extrapolated by GLAMOS to all glaciers.</li>
+      <li><span class="tag tag-model">model</span> <b>Ice through time</b> There are no yearly thickness maps. The 2023 reference thickness uses the GLAMOS measurements (brought to 2023 with the catchment volume change since the survey year) and, elsewhere, a volume–area estimate (V = 0.034·A<sup>1.375</sup>) with a dome shape, scaled so the total equals the GLAMOS 2023 volume (47.6 km³). For each year the thickness is multiplied by that catchment's volume ratio V(year) / V(2023). Outlines stay at 2023. The blue colour shows the thickness of this model (deeper blue = thicker), and the glacier volumes next to the names come from it too. The orange shell is the modelled ice surface of 1915 (or of the comparison year): it shows lost volume, not a former outline, because no older outlines are in the project. It shows the national and regional trend, not the history of an individual glacier.</li>
+      <li><b>Water</b> ice → water ×0.9; Swiss public water supply 0.931 km³/year (SVGW 2022).</li>
+      <li><b>Temperature</b> not in the project yet; see Climate.</li>
+      <li>Everything is in CH1903+ / LV95 (EPSG:2056). Coordinate marks: WGS84 graticule converted with the swisstopo approximate formulas. Converted by <code>tools/prepare_data.py</code> and <code>tools/prepare_terrain_ext.py</code>; original files are unchanged.</li>
+    </ul>
+  </div>
+
+  <div class="tip" id="tip" hidden></div>
+  <div class="loading" id="loading"><span class="bar"><i id="load-bar"></i></span><span id="load-txt">Loading relief…</span></div>
+
+  <script type="module" src="js/realmap.js"></script>
+</body>
+</html>
