@@ -1158,3 +1158,17 @@ The middle sky stop is a calmer, greyed cyan #5FA0B4 instead of the full chart c
 
 ### Sky back to the original (ex101)
 The sky gradient is back to the colours before ex98–ex100 (alabaster #E5E4E2 -> blue slate #536878 -> Arctic Navy #112A45; page/vignette #1d2329). js/realmap.js is identical to scratchpad/before-sea-gradient/.
+
+### Data audit (ex102)
+Checked every web data file against the original downloads:
+- GLAMOS Swisswide mass balance (all 1231 rows, 11 catchments): identical to `data/mass_balance/massbalance_swisswide_2026_r2026.csv`.
+- MeteoSwiss summer temperature (112 years): JJA and the anomaly against the 1961–1990 mean (12.105 °C) identical to `data/climate/climate-data-swissmean_regSwiss_1.4.txt`.
+- SGI 2023 (1291 glaciers): names, area, length, heights, slope, aspect, year identical to the shapefile (areas rounded to 0.001 km²); total 860.07 km².
+- SGI 1850/1931/1973/2010/2016 totals match the source shapefiles; the 2023 model reference volume (47.644 km³) equals GLAMOS 2023.
+- All 293 source checksums in `manifest.json` match (only `data/README.md`, documentation, was edited).
+- Timeline, totals and the glacier panel recomputed by hand for 1915, 1950, 2003, 2025, 2026 and six glaciers: all match.
+Fixed:
+- The panel's water equivalent used an ice density of 850 kg/m³, the rest of the site ×0.9 (900 kg/m³); now 900 everywhere (Aletsch 2025–26: 292 days 16 hours instead of 276 days 9 hours). The 850 in the notes above is superseded.
+- Photo credit wrote all flight years ("2023–2024–2025"); now a range ("2023–2025"); the sources text says flights 2023–2025 (Rhone area includes 2025).
+- The timeline volume difference showed "−0.0 km³" in 1915 and would show "−−" in years above the 1915 volume (1916–1920); now signed correctly.
+Known limits, unchanged: a glacier's modelled volume change follows its GLAMOS catchment, so glaciers of one catchment share the same % (e.g. Aletsch and Rhonegletscher −52.5%); four tiny glaciers have no modelled volume and show "—".

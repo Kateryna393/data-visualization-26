@@ -2601,13 +2601,14 @@ function drawTimelineEd() {
     const fx = X(Math.max(Y0, Math.min(Y1, yr)));
     fut.setAttribute('x', fx); fut.setAttribute('width', Math.max(0, X(Y1) - fx));
     const r = rowAt(yr), t = tempAt(yr);
+    const dV = r ? +(r[3] - vmax).toFixed(1) : 0, dVs = dV === 0 ? '0.0' : `${dV > 0 ? '+' : '−'}${fmt(Math.abs(dV), 1)}`;
     if (on.vol) {
       const el = $('tl-v1');
       el.innerHTML = r ? `${fmt(r[3], 1)}<tspan class="tl-lu"> km³</tspan>` : '–';
-      if (r && sm) el.innerHTML += `<tspan class="tl-ll" dx="6">−${fmt(vmax - r[3], 1)}</tspan>`;
+      if (r && sm) el.innerHTML += `<tspan class="tl-ll" dx="6">${dVs}</tspan>`;
       else if (r && hV >= 30) {
         el.setAttribute('y', (vT + hV / 2 - 1).toFixed(1));
-        el.innerHTML += `<tspan class="tl-ll" x="${LW - 18}" dy="15">−${fmt(vmax - r[3], 1)} km³</tspan>`;
+        el.innerHTML += `<tspan class="tl-ll" x="${LW - 18}" dy="15">${dVs} km³</tspan>`;
       } else el.setAttribute('y', (vT + hV / 2 + 5).toFixed(1));
       ico('tl-v1');
     }
@@ -3461,7 +3462,7 @@ function gxWater(dv, yr) {
     box.innerHTML = wrap(`<p class="gx-note">${dv == null ? '—' : 'No modelled ice loss'}</p>`);
     return;
   }
-  const rho = 850;   // kg/m³, assumed ice density for this modelled comparison
+  const rho = 900;   // kg/m³, ice density, the same ×0.9 as in the rest of the project (was 850)
   const litres = -dv * 1e12 * rho / 1000;
   const open = box.querySelector('.gx-method')?.open;
   const hrs = Math.round(litres / GX_WATER_L_DAY * 24), d = Math.floor(hrs / 24), h = hrs % 24;
@@ -3517,7 +3518,8 @@ function gxPhoto(g) {
   const k = Math.max(92 / (be - bw), 74 / (bn - bs)), mx = 50, my = 40;
   const im = `<image href="${DATA}swissimage/${PA.file}" x="${(mx - (cx - w) * k).toFixed(1)}" y="${(my - (n - cy) * k).toFixed(1)}" width="${((e - w) * k).toFixed(1)}" height="${((n - s) * k).toFixed(1)}" preserveAspectRatio="none"/>`;
   const meta = PA.file === PHOTO.file ? PHOTO : (PHOTO.areas || []).find((a) => a.file === PA.file) || {};
-  return { im, yrs: (meta.years || []).join('–') || 'aerial image' };
+  const ys = (meta.years || []).map(Number).filter(Boolean).sort((a, b) => a - b);
+  return { im, yrs: ys.length ? (ys[0] === ys.at(-1) ? `${ys[0]}` : `${ys[0]}–${ys.at(-1)}`) : 'aerial image' };
 }
 function gxFacts(g, yr) {
   const box = $('gx-facts'), snap = gxInv(yr), key = `${g.p.sgi}:${yr}`;
