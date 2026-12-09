@@ -13,6 +13,10 @@ counts with the share of its area that lies in the cell). Levels 1 and 2 are 2 x
 the level below. Averaging only removes detail; nothing is added or smoothed beyond that.
 
 Run in glacier-prototype/:  python3 tools/prepare_alti3d.py
+
+All tiles in the folder are used (the Aletsch pilot and the glacier detail areas of
+tools/download_glacier_areas.py). index.json "areas" lists every downloaded rectangle
+(from _tiles.json and _tiles_<area>.json), so the map blends the 2 m relief in only there.
 """
 import array, glob, hashlib, json, multiprocessing as mp, os, struct, sys, zlib
 
@@ -161,17 +165,17 @@ def main():
     gW, gS = (eW // T) * T, (nS // T) * T
     gE, gN = -(-eE // T) * T, -(-nN // T) * T
     nx, ny = (gE - gW) // CELL, (gN - gS) // CELL
-    L = [float('nan')] * (nx * ny)
+    L = array.array('f', [float('nan')]) * (nx * ny)
     for e, n, cells in res:
         c0, r0 = (e - gW) // CELL, (gN - n) // CELL
         for i in range(PER):
-            L[(r0 + i) * nx + c0:(r0 + i) * nx + c0 + PER] = cells[i * PER:(i + 1) * PER]
+            L[(r0 + i) * nx + c0:(r0 + i) * nx + c0 + PER] = array.array('f', cells[i * PER:(i + 1) * PER])
 
     levels = [(CELL, nx, ny, L)]
     for k in range(1, LEVELS):
         cs, px, py, P = levels[-1]
         qx, qy = px // 2, py // 2
-        Q = [float('nan')] * (qx * qy)
+        Q = array.array('f', [float('nan')]) * (qx * qy)
         for r in range(qy):
             for c in range(qx):
                 vs = [P[(2 * r + a) * px + 2 * c + b] for a in (0, 1) for b in (0, 1)]
@@ -199,12 +203,20 @@ def main():
                     buf.tofile(f)
                 if k == 0:
                     tiles.append([e_km, n_km]); valid += has
+    have = {os.path.basename(f).split('_')[2] for f in files}
+    areas = []
+    for tj in sorted(glob.glob(os.path.join(SRC, '_tiles*.json'))):
+        ks = [k for k in json.load(open(tj))['tiles'] if k in have]
+        if not ks: continue
+        es, ns = [int(k.split('-')[0]) for k in ks], [int(k.split('-')[1]) for k in ks]
+        nm = os.path.basename(tj)[7:-5] or 'aletsch'
+        areas.append(dict(area=nm.lstrip('_'), lv95=[min(es) * 1000, min(ns) * 1000, (max(es) + 1) * 1000, (max(ns) + 1) * 1000], tiles=len(ks)))
     meta = dict(
         source='swisstopo swissALTI3D 2 m (survey years ' + ', '.join(sorted({os.path.basename(f).split('_')[1] for f in files})) + ')',
         source_tiles=len(files), crs='LV95 / EPSG:2056', dtype='uint16-le, decimetres, 0 = no data',
         order='row-major, north to south', tile_km=TILE_KM,
         levels=[dict(level=k, cell_m=cs, cells_per_tile=T // cs) for k, (cs, *_rest) in enumerate(levels)],
-        coverage_lv95=[eW, nS, eE, nN], tiles=tiles, cells_with_data_l0=valid,
+        coverage_lv95=[eW, nS, eE, nN], areas=areas, tiles=tiles, cells_with_data_l0=valid,
         method='level 0 = area-weighted mean of the 2 m heights per 25 m cell; higher levels = 2 x 2 means')
     with open(os.path.join(OUT, 'index.json'), 'w') as f:
         json.dump(meta, f, indent=1)

@@ -14,7 +14,11 @@ The tiles come from different flight years. Their brightness is evened out per y
 linear correction (half way to the overall mean and spread), so the joins between flights are
 softer; nothing else is changed. Then 3 x 3 pixels (2 m) are averaged into one 6 m pixel.
 
-Run in glacier-prototype/:  python3 tools/prepare_swissimage.py
+Run in glacier-prototype/:  python3 tools/prepare_swissimage.py            (Aletsch pilot, all tiles)
+                            python3 tools/prepare_swissimage.py gorner rhone (detail areas)
+With area names, only the tiles listed in data/aerial/swissimage_2m/_tiles_<area>.json are used
+(tools/download_glacier_areas.py); each area gets its own <area>_gray.jpg, its own brightness
+correction, and an entry in index.json "areas". The Aletsch image and its keys are left as they are.
 """
 import array, glob, json, math, multiprocessing as mp, os, shutil, struct, subprocess, sys, tempfile, zlib
 
@@ -104,6 +108,16 @@ def main():
     files = sorted(glob.glob(os.path.join(SRC, '*_2_2056.tif')))
     if not files:
         sys.exit('no SWISSIMAGE tiles in ' + SRC + ' (run tools/download_swissimage.py first)')
+    if len(sys.argv) > 1:
+        for area in sys.argv[1:]:
+            keys = set(json.load(open(os.path.join(SRC, f'_tiles_{area}.json')))['tiles'])
+            build([f for f in files if os.path.basename(f).split('_')[2] in keys], area)
+        return
+    build(files, None)
+
+
+def build(files, area):
+    name = (area or 'aletsch') + '_gray.jpg'
     sizes = {f: os.path.getsize(f) for f in files}
     tiles = []
     with mp.Pool(max(1, (os.cpu_count() or 2) - 2)) as pool:
@@ -157,19 +171,25 @@ def main():
             v = a * acc[i] / cnt[i] + b0
             lum[i] = 0 if v < 0 else 255 if v > 255 else int(v + 0.5)
     os.makedirs(OUT, exist_ok=True)
-    png = os.path.join(OUT, '_aletsch_gray.png')
+    png = os.path.join(OUT, '_' + name.replace('.jpg', '.png'))
     write_png_gray(png, nx, ny, lum)
-    jpg = os.path.join(OUT, 'aletsch_gray.jpg')
+    jpg = os.path.join(OUT, name)
     subprocess.run(['sips', '-s', 'format', 'jpeg', '-s', 'formatOptions', '88', png, '--out', jpg], check=True, capture_output=True)
     os.remove(png)
     years = sorted(st)
-    meta = dict(file='aletsch_gray.jpg', source='swisstopo SWISSIMAGE 10 cm, 2 m version (flight years ' + ', '.join(years) + ')',
+    meta = dict(file=name, source='swisstopo SWISSIMAGE 10 cm, 2 m version (flight years ' + ', '.join(years) + ')',
                 source_tiles=len(files), crs='LV95 / EPSG:2056', cell_m=CELL, width=nx, height=ny,
                 bounds_lv95=[W, Nn - ny * CELL, W + nx * CELL, Nn], order='north up',
                 method='luminance 0.299 R + 0.587 G + 0.114 B; per flight year a linear brightness correction half way '
                        'to the overall mean and spread; mean of 3 x 3 pixels (2 m) per 6 m pixel; JPEG quality 88',
                 years=years)
-    with open(os.path.join(OUT, 'index.json'), 'w') as f:
+    ip = os.path.join(OUT, 'index.json')
+    if area:
+        idx = json.load(open(ip))
+        meta['area'] = area
+        idx['areas'] = [a for a in idx.get('areas', []) if a.get('area') != area] + [meta]
+        meta = idx
+    with open(ip, 'w') as f:
         json.dump(meta, f, indent=1)
     print('swissimage', nx, 'x', ny, 'px at', CELL, 'm ->', jpg, round(os.path.getsize(jpg) / 1e6, 2), 'MB')
 

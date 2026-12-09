@@ -17,5 +17,95 @@
  "years": [
   "2023",
   "2024"
+ ],
+ "areas": [
+  {
+   "file": "gorner_gray.jpg",
+   "source": "swisstopo SWISSIMAGE 10 cm, 2 m version (flight years 2023)",
+   "source_tiles": 107,
+   "crs": "LV95 / EPSG:2056",
+   "cell_m": 6,
+   "width": 2167,
+   "height": 1500,
+   "bounds_lv95": [
+    2623000,
+    1085000,
+    2636002,
+    1094000
+   ],
+   "order": "north up",
+   "method": "luminance 0.299 R + 0.587 G + 0.114 B; per flight year a linear brightness correction half way to the overall mean and spread; mean of 3 x 3 pixels (2 m) per 6 m pixel; JPEG quality 88",
+   "years": [
+    "2023"
+   ],
+   "area": "gorner"
+  },
+  {
+   "file": "fiescher_gray.jpg",
+   "source": "swisstopo SWISSIMAGE 10 cm, 2 m version (flight years 2023, 2024)",
+   "source_tiles": 182,
+   "crs": "LV95 / EPSG:2056",
+   "cell_m": 6,
+   "width": 2167,
+   "height": 2334,
+   "bounds_lv95": [
+    2646000,
+    1143996,
+    2659002,
+    1158000
+   ],
+   "order": "north up",
+   "method": "luminance 0.299 R + 0.587 G + 0.114 B; per flight year a linear brightness correction half way to the overall mean and spread; mean of 3 x 3 pixels (2 m) per 6 m pixel; JPEG quality 88",
+   "years": [
+    "2023",
+    "2024"
+   ],
+   "area": "fiescher"
+  },
+  {
+   "file": "unteraar_gray.jpg",
+   "source": "swisstopo SWISSIMAGE 10 cm, 2 m version (flight years 2023, 2024)",
+   "source_tiles": 168,
+   "crs": "LV95 / EPSG:2056",
+   "cell_m": 6,
+   "width": 2334,
+   "height": 2000,
+   "bounds_lv95": [
+    2650000,
+    1152000,
+    2664004,
+    1164000
+   ],
+   "order": "north up",
+   "method": "luminance 0.299 R + 0.587 G + 0.114 B; per flight year a linear brightness correction half way to the overall mean and spread; mean of 3 x 3 pixels (2 m) per 6 m pixel; JPEG quality 88",
+   "years": [
+    "2023",
+    "2024"
+   ],
+   "area": "unteraar"
+  },
+  {
+   "file": "rhone_gray.jpg",
+   "source": "swisstopo SWISSIMAGE 10 cm, 2 m version (flight years 2023, 2024, 2025)",
+   "source_tiles": 77,
+   "crs": "LV95 / EPSG:2056",
+   "cell_m": 6,
+   "width": 1167,
+   "height": 1834,
+   "bounds_lv95": [
+    2670000,
+    1157996,
+    2677002,
+    1169000
+   ],
+   "order": "north up",
+   "method": "luminance 0.299 R + 0.587 G + 0.114 B; per flight year a linear brightness correction half way to the overall mean and spread; mean of 3 x 3 pixels (2 m) per 6 m pixel; JPEG quality 88",
+   "years": [
+    "2023",
+    "2024",
+    "2025"
+   ],
+   "area": "rhone"
+  }
  ]
 }
