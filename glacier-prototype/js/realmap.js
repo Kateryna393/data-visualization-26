@@ -18,12 +18,12 @@ const DATA = 'data-web/';
 // theme: dark grey (default) or light; set on <body> by the inline script in index.html
 // (?theme=light / ?theme=dark, remembered in localStorage)
 const DARK = document.body.classList.contains('dark');
-// BLOCK (?theme=block, the default): the look of the glacier blocks (block.html): black page, matte grey relief,
+// BLOCK (?theme=block, the default): black page, matte grey relief,
 // near-white ice, white type on thin lines. Built on the dark theme.
 const BLK = DARK && document.body.classList.contains('block');
 // block look: black, greys and white, with ONE accent - signal orange - for loss and warmth only
 // editorial palette: page #17191C, terrain ~#62666D, remaining ice #A4C9DE, ice loss #E8739A (pink), text #F2F1ED
-const ACC = '#25b8d9', ACC_RGB = [0.145, 0.722, 0.851];   // ice loss in the DATA (charts, figures, triangle): Iceberg Cyan #25B8D9, the same as on the map
+const ACC = '#ee6a3a', ACC_RGB = [0.933, 0.416, 0.227];   // ice loss in the DATA (charts, figures, triangle): orange #EE6A3A, the same as on the map (ex170; #FF5E26 in ex169; terracotta #D88968 in ex158; was Iceberg Cyan #25B8D9)
 const ICE_HEX = '#7d98ab', INKC = '#e5e4e2';   // light ink: the chart sits on the dark lower band
 // white theme (default): a light relief in the tradition of Swiss cartography (Imhof): pale paper,
 // warm lit slopes and cool blue-grey shadows, contrast growing with altitude; the glaciers in clear blue
@@ -32,7 +32,6 @@ const WHITE = !DARK && document.body.classList.contains('white');
 // paired with physically retreating valley-tongue glaciers in optical blue glass and liquid crimson-pink melt flow.
 const POINTS = !DARK && !WHITE && document.body.classList.contains('points');
 const ICE_UNIT = 0.0001;           // km³ of ice per dot (= 100 000 m³)
-const DOT_K = 3;
 // embed mode (story.html): the map is a live background, driven by the page around it;
 // no dock, no own input, a lower camera with more sky
 const EMBED = new URLSearchParams(location.search).has('embed');
@@ -111,7 +110,9 @@ function tempAt(y) {
   return r && r[1] != null ? r : null;
 }
 const CLIM_STOPS = BLK
-  ? [[-2.5, [0.40, 0.58, 0.72]], [-1, [0.55, 0.68, 0.77]], [0, [0.43, 0.44, 0.46]], [1.5, [0.78, 0.55, 0.45]], [3, [0.698, 0.227, 0.227]], [5, [0.66, 0.29, 0.19]]]
+  // ex168: a climate scale of its own, apart from the terracotta of ice loss: cold grey-blue #6a9bc3 / #9cb8cc,
+  // a quiet neutral #b8c2c9 at 0, deep crimson #a61c2e and dark ruby #7d1322 for hot summers; no orange or peach
+  ? [[-2.5, [0.416, 0.608, 0.765]], [-1, [0.612, 0.722, 0.800]], [0, [0.722, 0.761, 0.788]], [3, [0.651, 0.110, 0.180]], [5, [0.490, 0.075, 0.133]]]
   : [[-2, [0.20, 0.42, 0.74]], [-1, [0.43, 0.63, 0.83]], [0, [0.56, 0.58, 0.61]],
   [1.5, [0.91, 0.64, 0.42]], [3, [0.87, 0.41, 0.25]], [5, [0.70, 0.15, 0.14]]];
 function climRGB(a) {
@@ -123,7 +124,6 @@ function climRGB(a) {
   }
   return S0[S0.length - 1][1];
 }
-const fmtA = (a) => (a > 0 ? '+' : a < 0 ? '−' : '±') + Math.abs(a).toFixed(1) + ' °C';
 
 // ------------------------------------------------------------------ loading
 const loadBar = $('load-bar'), loadTxt = $('load-txt');
@@ -319,15 +319,30 @@ function drawGeoLabels() {
 // ------------------------------------------------------------------ swissALTI3D (finer relief where available)
 const A = { meta: null, lv: [], gW: 0, gN: 0, K: 8 };
 const ALTI_RES = [25, 50, 100];
+const ALTI_VER = 'all-glaciers-1';   // ex202b: bump when data-web/alti3d is rebuilt, so browsers fetch the new tiles
 async function altiLoadIndex() {
   try {
-    const r = await fetch(DATA + 'alti3d/index.json');
+    const r = await fetch(DATA + 'alti3d/index.json?v=' + ALTI_VER, { cache: 'no-cache' });   // ex202b: never the old index from the browser cache
     if (!r.ok) return;
     const m = await r.json();
     A.meta = m; A.K = m.tile_km;
     A.gW = Math.min(...m.tiles.map((t) => t[0])) * 1000;
     A.gN = (Math.max(...m.tiles.map((t) => t[1])) + m.tile_km) * 1000;
     A.lv = m.levels.map((l) => ({ cs: l.cell_m, per: l.cells_per_tile, tiles: new Map(), pending: new Map() }));
+    // ex202: the 2 m relief now covers every glacier (tools/prepare_alti3d_all.py); each tile carries a mask of
+    // the 1 km squares with data, so the map knows exactly where it is (not five rectangles any more)
+    if (m.tiles.some((t) => typeof t[2] === 'string')) {
+      const [w, s, e, n] = m.coverage_lv95;
+      A.cW = w / 1000; A.cS = s / 1000; A.cNx = (e - w) / 1000; A.cNy = (n - s) / 1000;
+      A.cov = new Uint8Array(A.cNx * A.cNy);
+      for (const [te, tn, hex] of m.tiles) {
+        const bits = BigInt('0x' + hex);
+        for (let b = 0; b < 64; b++) if ((bits >> BigInt(b)) & 1n) {
+          const ce = te + (b % 8), cn = tn + 7 - Math.floor(b / 8);
+          A.cov[(cn - A.cS) * A.cNx + (ce - A.cW)] = 1;
+        }
+      }
+    }
   } catch (e) { A.meta = null; }
 }
 function altiLoadTiles(k, E0w, N0w, E1w, N1w) {
@@ -338,7 +353,7 @@ function altiLoadTiles(k, E0w, N0w, E1w, N1w) {
     const key = e + '_' + n;
     if (L.tiles.has(key)) continue;
     if (!L.pending.has(key)) {
-      L.pending.set(key, fetch(`${DATA}alti3d/L${k}/${key}.bin`)
+      L.pending.set(key, fetch(`${DATA}alti3d/L${k}/${key}.bin?v=${ALTI_VER}`)
         .then((r) => (r.ok ? r.arrayBuffer() : null))
         .then((b) => { if (b) L.tiles.set(key, new Uint16Array(b)); L.pending.delete(key); })
         .catch(() => L.pending.delete(key)));
@@ -346,6 +361,15 @@ function altiLoadTiles(k, E0w, N0w, E1w, N1w) {
     jobs.push(L.pending.get(key));
   }
   return Promise.all(jobs);
+}
+function altiHas(k, E0w, N0w, E1w, N1w) {
+  const L = A.lv[k];
+  if (!A.meta || !L) return true;
+  for (const [e, n] of A.meta.tiles) {
+    if (e * 1000 > E1w || (e + A.K) * 1000 < E0w || n * 1000 > N1w || (n + A.K) * 1000 < N0w) continue;
+    if (!L.tiles.has(e + '_' + n)) return false;
+  }
+  return true;
 }
 function altiCell(L, ci, ri) {
   if (ci < 0 || ri < 0) return NaN;
@@ -366,7 +390,32 @@ function altiAt(k, E, N) {
 // the 2 m relief exists only in the detail areas (Aletsch pilot + the big glaciers): full weight
 // 2 km inside an area, fading to the DHM200 at its edge
 function altiAreas() { return A.meta ? (A.meta.areas && A.meta.areas.length ? A.meta.areas.map((a) => a.lv95) : [A.meta.coverage_lv95]) : []; }
+function altiKm(ce, cn) {
+  const i = ce - A.cW, j = cn - A.cS;
+  return i >= 0 && j >= 0 && i < A.cNx && j < A.cNy && A.cov[j * A.cNx + i] === 1;
+}
+// is there 2 m relief anywhere in this box?
+function altiCovers(E0, N0, E1, N1) {
+  if (!A.cov) return altiAreas().some((cov) => !(E1 < cov[0] + 150 || E0 > cov[2] - 150 || N1 < cov[1] + 150 || N0 > cov[3] - 150));
+  for (let cn = Math.floor(N0 / 1000); cn <= Math.floor(N1 / 1000); cn++)
+    for (let ce = Math.floor(E0 / 1000); ce <= Math.floor(E1 / 1000); ce++) if (altiKm(ce, cn)) return true;
+  return false;
+}
 function altiW(E, N) {
+  if (A.cov) {
+    // full weight 800 m inside the covered 1 km squares, fading to the DHM200 towards their edge
+    const ce = Math.floor(E / 1000), cn = Math.floor(N / 1000);
+    if (!altiKm(ce, cn)) return 0;
+    let d = 1e9;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      if ((di || dj) && !altiKm(ce + di, cn + dj)) {
+        const x0 = (ce + di) * 1000, y0 = (cn + dj) * 1000;
+        const dx = Math.max(x0 - E, 0, E - x0 - 1000), dy = Math.max(y0 - N, 0, N - y0 - 1000);
+        d = Math.min(d, Math.hypot(dx, dy));
+      }
+    }
+    return smoothstep(100, 800, d);
+  }
   let k = 0;
   for (const [w, s, e, n] of altiAreas()) k = Math.max(k, smoothstep(150, 2000, Math.min(E - w, e - E, N - s, n - N)));
   return k;
@@ -710,10 +759,10 @@ const terrainFS = /* glsl */`
       float hvIn = smoothstep(0.0, 0.3, min(min(vW.x - uHB.x, uHB.z - vW.x), min(vW.z - uHB.y, uHB.w - vW.z)));
       lostA *= 1.0 - 0.82 * uHvOn * (1.0 - hvIn); pastA *= 1.0 - 0.6 * uHvOn * (1.0 - hvIn);
       vec3 litK = vec3(mix(0.70, 1.04, kB));
-      // lost area: clear Iceberg Cyan #25B8D9, like meltwater - nearly flat (only a hint of the relief's light), nearly opaque
+      // lost area: orange #EE6A3A (ex170; #FF5E26 in ex169; terracotta #D88968 in ex158; ex156: was Iceberg Cyan #25B8D9) - nearly flat (only a hint of the relief's light), nearly opaque
       // close up the lost area keeps the light and texture of the bare ground the ice left (meltwater-cyan over rock);
       // from afar it stays a clear, nearly flat cyan, as in the legend
-      vec3 lostC = vec3(0.145, 0.722, 0.851) * mix(mix(0.66, 1.06, kB) * (0.90 + 0.18 * grain), mix(0.90, 1.02, kB), uFar);
+      vec3 lostC = vec3(0.933, 0.416, 0.227) * mix(mix(0.66, 1.06, kB) * (0.90 + 0.18 * grain), mix(0.90, 1.02, kB), uFar);
       col = mix(col, lostC, lostA * mix(0.80, 0.92, uFar));
       col = mix(col, vec3(0.956, 0.965, 0.976) * litK, pastA * 0.96);
       // the outline of the year: a thin dark line where the year's coverage crosses one half
@@ -844,7 +893,6 @@ const meltFS = /* glsl */`
   }`;
 
 // ------------------------------------------------------------------ smoothing, border distance
-let HN;
 function blurField(src, nx, ny) {
   const K = [1, 4, 6, 4, 1], tmp = new Float32Array(nx * ny), out = new Float32Array(nx * ny);
   for (let r = 0; r < ny; r++) for (let c = 0; c < nx; c++) {
@@ -866,10 +914,8 @@ function smoothTerrain(raw) {
   for (let i = 0; i < n; i++) f[i] = raw[i] === -32768 ? NaN : raw[i];
   blendAltiIntoDHM(f);
   const a = blurField(f, T.nx, T.ny);
-  HN = blurField(blurField(a, T.nx, T.ny), T.nx, T.ny);
   return a;
 }
-const hN = (c, r) => (c < 0 || r < 0 || c >= T.nx || r >= T.ny ? NaN : HN[r * T.nx + c]);
 
 // ------------------------------------------------------------------ edge of the landscape
 let ISL, CHM, HF, islTex, nrmTex;
@@ -1243,6 +1289,17 @@ function histPath(ctx, inv, win, X, Y) {
 }
 // coverage of the six inventories over a window, painted ONCE: two RGB canvases, one inventory per channel
 // (1850, 1931, 1973 | 2010, 2016, 2023), antialiased, so the shader can mix any two inventories per pixel
+// ex198: a slight blur of a painted outline canvas, so that the shaders (which cut the ice at about half the mask
+// value and blend the outlines through time) draw smooth curves instead of the stairs of the 85 m (whole
+// Switzerland) or 15-30 m (close-up) pixels. Only the edge softens; the outlines themselves are the same SGI data.
+function softEdge(cv, px) {
+  if (!(px > 0)) return;
+  const t = document.createElement('canvas'); t.width = cv.width; t.height = cv.height;
+  const tx = t.getContext('2d');
+  if (!('filter' in tx)) return;
+  tx.filter = `blur(${px}px)`; tx.drawImage(cv, 0, 0);
+  const x = cv.getContext('2d'); x.save(); x.globalCompositeOperation = 'copy'; x.drawImage(t, 0, 0); x.restore();
+}
 function paintHistTex(win, W) {
   const Hh = Math.round(W * (win.N1 - win.N0) / (win.E1 - win.E0));
   const mpp = (win.E1 - win.E0) / W;
@@ -1258,6 +1315,7 @@ function paintHistTex(win, W) {
       x.fillStyle = ['#ff0000', '#00ff00', '#0000ff'][ch];
       x.fill('evenodd');
     }
+    softEdge(cv, 1.1);
     const t = new THREE.CanvasTexture(cv);
     t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
     t.anisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -1310,6 +1368,7 @@ function paintWindow(win, W, Hh, opts) {
   if (BLK) {   // block look: the real outlines through time (SGI inventories); the 2023 mask clips the ice body
     const ms0 = mask.width / W; mctx.fillStyle = '#fff';
     for (const g of list) { pathFor(mctx, g, (E) => X(E) * ms0, (N) => Y(N) * ms0); mctx.fill('evenodd'); }
+    softEdge(mask, opts.soft ?? 1.1);   // ex198: smooth the pixel stairs of the outline
     return { color, mask };
   }
   if (S.mode === 'model') {
@@ -1479,47 +1538,6 @@ function buildPoints() {
   scene.add(ptsMesh);
 }
 
-function buildMeltLiquid(iceGeom) {
-  const posAttr = iceGeom.getAttribute('position');
-  const hAttr = iceGeom.getAttribute('aH');
-  const catAttr = iceGeom.getAttribute('aCat');
-  const glAttr = iceGeom.getAttribute('aGl');
-  const dhAttr = iceGeom.getAttribute('aDh');
-  const gsAttr = iceGeom.getAttribute('aGS');
-  const count = posAttr.count;
-  const seeds = new Float32Array(count);
-  const slopes = new Float32Array(count * 2);
-  for (let i = 0; i < count; i++) {
-    const x = posAttr.getX(i), z = posAttr.getZ(i);
-    seeds[i] = Math.abs(Math.sin(x * 13.7 + z * 29.3 + i * 0.17));
-    // Down-slope direction in XZ (negative gradient of elevation)
-    const gx = gsAttr ? gsAttr.getX(i) : 0;
-    const gz = gsAttr ? gsAttr.getY(i) : 0;
-    const len = Math.hypot(gx, gz);
-    if (len > 1e-4) { slopes[i * 2] = -gx / len; slopes[i * 2 + 1] = -gz / len; }
-    else { slopes[i * 2] = 0; slopes[i * 2 + 1] = 1; }
-  }
-  const mg = new THREE.BufferGeometry();
-  mg.setAttribute('position', posAttr);
-  mg.setAttribute('aH', hAttr);
-  mg.setAttribute('aCat', catAttr);
-  mg.setAttribute('aGl', glAttr);
-  mg.setAttribute('aDh', dhAttr);
-  mg.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 1));
-  mg.setAttribute('aSlope', new THREE.BufferAttribute(slopes, 2));
-  const mat = new THREE.ShaderMaterial({
-    vertexShader: meltVS, fragmentShader: meltFS, transparent: true, depthWrite: false,
-    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    uniforms: {
-      uR: ratioU, uG: ghostU, uOn: iceOnU, uVE: { value: VE }, uTime: timeU,
-      uScale: { value: 800 }, uGF: glfU, uNG: glnU,
-    },
-  });
-  meltPtsMesh = new THREE.Points(mg, mat);
-  meltPtsMesh.frustumCulled = false;
-  meltPtsMesh.renderOrder = 3;
-  scene.add(meltPtsMesh);
-}
 
 // ------------------------------------------------------------------ ice volume
 const iceVS = /* glsl */`
@@ -1752,7 +1770,7 @@ const ghostFS = /* glsl */`
     gl_FragColor = vec4(col * a, a);
   }`;
 
-const dotFP = { value: new Array(12).fill(0) }, mouseU = { value: new THREE.Vector3() }, mouseOnU = { value: 0 }, mouseRU = { value: 2 };
+const mouseU = { value: new THREE.Vector3() }, mouseOnU = { value: 0 }, mouseRU = { value: 2 };
 const dotF = { value: new Array(12).fill(0) }, dotFG = { value: new Array(12).fill(0) }, dotN = { value: new Array(12).fill(1) };
 let iceDots = null, lostDots = null, formerDots = null, DOT_VMAX = null;
 S.lostIce = true;
@@ -1825,12 +1843,13 @@ function updateMarkers(W, Hh, blocks, dist) {
   if (!box || !G.length) return;
   if (dotsKU.value < 0.005) { for (const el of markerEls.values()) el.hidden = true; return; }
   if (!markerList) markerList = G.filter((g) => g.label && g.p && g.p.area_km2 > 0).sort((a, b) => b.p.area_km2 - a.p.area_km2);
-  const minArea = dist > 250 ? 0.15 : dist > 120 ? 0.08 : 0.03;   // many glaciers at once: soft blobs may touch
+  // Filtered results can include small glaciers omitted from the overview.
+  const minArea = GX.filterActive ? 0 : dist > 250 ? 0.15 : dist > 120 ? 0.08 : 0.03;
   const placed = [], used = new Set();
   const ov = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
   for (const g of markerList) {
     if (g.p.area_km2 < minArea) break;
-    if (g === S.selected) continue;
+    if (g === S.selected || (GX.filterActive && !GX.buttons.has(g))) continue;
     v3.set(sx(g.label[0]), g.labelY + 0.14, sz(g.label[1])).project(camera);
     if (v3.z < -1 || v3.z > 1 || Math.abs(v3.x) > 1 || Math.abs(v3.y) > 1) continue;
     const x = (v3.x + 1) / 2 * W, y = (1 - v3.y) / 2 * Hh;
@@ -1860,6 +1879,7 @@ function updateMarkers(W, Hh, blocks, dist) {
       if (el.dataset.ring) { el.style.setProperty('--ring-size', `${el.dataset.ring}px`); el.classList.add('has-ring'); }
     }
     el.hidden = false;
+    el.classList.toggle('hot', g === S.hover);   // ex187: a glacier hovered in the list lights its dot too
     el.style.left = x.toFixed(1) + 'px'; el.style.top = y.toFixed(1) + 'px';
   }
   for (const [g, el] of markerEls) if (!used.has(g)) el.hidden = true;
@@ -2013,8 +2033,6 @@ function buildIce() {
   ghostMesh.frustumCulled = false;
   ghostMesh.renderOrder = 2;
   scene.add(iceMesh, ghostMesh);
-  // pink melt-liquid particles over the ice: switched off (no animation on the map)
-  // if (POINTS) buildMeltLiquid(g);
 
   Hice = new Float32Array(T.nx * T.ny);
   for (const [k, hm] of Hc) {
@@ -2099,6 +2117,15 @@ function setupHowto() {
     }
   };
   for (const id of ['hc-help', 'ed-howto']) { const b = $(id); if (b) b.onclick = () => showHowto(false); }
+  // ex209: "Map controls" next to "How it works": how to move the map, on hover or on click (click again, Esc or a
+  // click elsewhere closes it)
+  const nav = $('ed-nav'), navB = $('ed-nav-b');
+  if (nav && navB) {
+    const set = (on) => { nav.classList.toggle('on', on); navB.setAttribute('aria-expanded', on); };
+    navB.onclick = (e) => { e.stopPropagation(); set(!nav.classList.contains('on')); };
+    document.addEventListener('pointerdown', (e) => { if (!nav.contains(e.target)) set(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') set(false); });
+  }
 }
 // HERO: the opening is a close-up of Aletsch melting 1915 -> 2026 with a small live card at the side. When the rewind
 // ends the hero stays (2026, close up). "Explore Aletsch" opens the glacier; scrolling (or a key, or "Skip") flies back to
@@ -2111,7 +2138,7 @@ function startIntro() {
   setYear(Y0, true); S.shownYear = null;
   // the "How it works" pop-up comes first every time the page opens; the rewind waits for "Start"
   INTRO.waiting = true;
-  showHowto(true);
+  INTRO.howtoPending = true;   // ex204: shown by init once the first heavy frames are drawn (see below)
   const card = $('hero-card');
   if (card && INTRO.g) {
     const g = INTRO.g, [la, lo] = lv95ToWgs((g.bb[0] + g.bb[2]) / 2, (g.bb[1] + g.bb[3]) / 2);
@@ -2234,7 +2261,10 @@ function setYear(y, immediate = false) {
   syncVertScale();
 }
 function setPlaying(on) {
+  const wasPlaying = S.playing;
   S.playing = on;
+  if (on) GX.finishWater?.();
+  else if (wasPlaying) GX.scheduleWater?.();
   if (on && S.target >= Y1 - 0.01) { S.target = Y0; S.year = Y0; }
   $('play-icon').setAttribute('d', on ? 'M4 2.5h3v11H4zM9 2.5h3v11H9z' : 'M4 2.5v11l9-5.5z');
   $('play').setAttribute('aria-label', on ? 'Pause' : 'Play');
@@ -2248,7 +2278,7 @@ function renderYear(yr) {
   document.querySelectorAll('.cmp-y').forEach((el) => { el.textContent = b; });
   $('s-vol').textContent = fmt(r[3], 1);
   const lost = v0 - r[3];
-  if ($('bk-vol')) {   // block look: the readout at the top right, as on block.html
+  if ($('bk-vol')) {   // block look: the readout at the top right
     $('bk-vol').textContent = fmt(r[3], 1);
     $('bk-line').innerHTML = yr === b ? `the comparison year` : `<b>${lost > 0 ? '−' : '+'}${fmt(Math.abs(lost) / v0 * 100)}%</b> since ${b}<br>GLAMOS, all Swiss glaciers`;
     if ($('ed-pct')) renderEditorial(yr, b, r, v0, lost);
@@ -2340,14 +2370,14 @@ function buildVerticalTimeline() {
   const fill = document.createElement('div');
   Object.assign(fill.style, {
     position: 'absolute', left: '0', top: '0', width: '100%', height: '100%',
-    background: POINTS ? 'linear-gradient(180deg, #7cc6ee 0%, #ff6fa6 55%, #ff2e79 100%)' : BLK ? `linear-gradient(180deg, #e6e6e6 0%, #7a7a7a 55%, ${ACC} 100%)` : 'linear-gradient(180deg, #4aa6e0 0%, #dc4a3a 100%)',
+    background: POINTS ? 'linear-gradient(180deg, #7cc6ee 0%, #ff6fa6 55%, #ff2e79 100%)' : BLK ? 'linear-gradient(180deg, #e6e6e6 0%, #7a7a7a 55%, #ee6a3a 100%)' : 'linear-gradient(180deg, #4aa6e0 0%, #dc4a3a 100%)',
   });
   rail.appendChild(fill);
   const thumb = document.createElement('div');
   Object.assign(thumb.style, {
     position: 'absolute', left: '50%', top: '100%', width: '12px', height: '12px',
     borderRadius: '50%', transform: 'translate(-50%, -50%)',
-    background: POINTS ? '#ff2e79' : BLK ? ACC : '#dc4a3a', border: '2px solid #ffffff',
+    background: POINTS ? '#ff2e79' : BLK ? '#ee6a3a' : '#dc4a3a', border: '2px solid #ffffff',
     boxShadow: '0 1px 6px rgba(0,0,0,0.45)', pointerEvents: 'none',
   });
   track.append(rail, thumb);
@@ -2401,9 +2431,8 @@ const ROWS = [
   { id: 'mb', label: 'Annual glacier mass balance · m w.e.', kind: 'bars', h: 34 },
   { id: 'vol', label: 'Remaining ice volume · km³', kind: 'line', h: 26 },
 ];
-// chart stripes only (the map's climate tint keeps CLIM_STOPS): blue cold, neutral grey at 0, amber to red-orange warm
-const STRIPE_STOPS = [[-2.5, [0.365, 0.455, 0.533]], [-1, [0.490, 0.596, 0.671]], [0, [0.271, 0.282, 0.306]],
-  [1.5, [0.710, 0.541, 0.353]], [3, [0.690, 0.404, 0.290]], [5, [0.580, 0.275, 0.243]]];   // muted: slate blue / grey / ochre / terracotta
+// chart stripes by anomaly: the same climate scale as the map tint (ex168): grey-blue cold, neutral at 0, crimson to ruby hot
+const STRIPE_STOPS = [[-2.5, [0.416, 0.608, 0.765]], [-1, [0.612, 0.722, 0.800]], [0, [0.722, 0.761, 0.788]], [3, [0.651, 0.110, 0.180]], [5, [0.490, 0.075, 0.133]]];
 function stripeColor(a, lift = 0) {   // lift: 0..1 towards white (for text in the stripe colour)
   const S0 = STRIPE_STOPS;
   let c = S0[S0.length - 1][1];
@@ -2414,6 +2443,25 @@ function stripeColor(a, lift = 0) {   // lift: 0..1 towards white (for text in t
   }
   return `rgb(${c.map((v) => Math.round((v + (1 - v) * lift) * 255)).join(',')})`;
 }
+function summerStripeScale(rows) {
+  const temperatures = rows.map(([, , temperature]) => temperature);
+  const coldest = Math.min(...temperatures), hottest = Math.max(...temperatures);
+  // ex168: the climate scale, coldest → hottest summer of the record: grey-blue #6a9bc3, #9cb8cc, neutral #b8c2c9,
+  // deep crimson #a61c2e, dark ruby #7d1322 (no orange or peach, so it never reads as the terracotta of ice loss)
+  const stops = [[0, [106, 155, 195]], [0.25, [156, 184, 204]], [0.5, [184, 194, 201]], [0.8, [166, 28, 46]], [1, [125, 19, 34]]];
+  return (temperature, lift = 0) => {
+    const fraction = coldest === hottest ? 0.5 : (temperature - coldest) / (hottest - coldest);
+    let i = 1; while (i < stops.length - 1 && fraction > stops[i][0]) i++;
+    const [f0, c0] = stops[i - 1], [f1, c1] = stops[i], k = Math.max(0, Math.min(1, (fraction - f0) / (f1 - f0)));
+    const rgb = c0.map((channel, j) => {
+      const value = channel + (c1[j] - channel) * k;
+      return Math.round(value + (255 - value) * lift);
+    });
+    return `rgb(${rgb.join(',')})`;
+  };
+}
+const summerRows = (series) => series?.values.filter(([year, , temperature]) =>
+  year >= Y0 && year <= Y1 && Number.isFinite(temperature)) ?? [];
 const INK = (POINTS || DARK) ? '230,233,236' : '20,25,29';
 {
   const btn = $('theme-btn');
@@ -2474,8 +2522,11 @@ function drawTimeline() {
         out += `<rect x="6" y="${top}" width="${W - 12}" height="${R.h}" fill="none" stroke="rgba(${INK},.18)" stroke-dasharray="2 3"/>
           <text class="tl-na" x="${W / 2}" y="${top + R.h - 3}" text-anchor="middle">${W < 640 ? 'no series yet · nothing invented' : 'no series in the project yet · see data-templates/ (nothing is drawn instead of invented values)'}</text>`;
       } else {
-        for (const [yy, a] of ser.values) if (yy >= Y0 && yy <= Y1 && a != null)
-          out += `<rect data-y="${yy}" class="tl-s" x="${(X(yy) - bw / 2 - 0.75).toFixed(1)}" y="${top}" width="${(bw + 1.5).toFixed(1)}" height="${R.h}" fill="${stripeColor(a)}"/>`;
+        const summer = R.id === 'ch_summer';
+        const values = summer ? summerRows(ser).map(([year, , temperature]) => [year, temperature]) : ser.values;
+        const color = summer ? summerStripeScale(summerRows(ser)) : stripeColor;
+        for (const [yy, value] of values) if (yy >= Y0 && yy <= Y1 && value != null)
+          out += `<rect data-y="${yy}" class="tl-s" x="${(X(yy) - bw / 2 - 0.75).toFixed(1)}" y="${top}" width="${(bw + 1.5).toFixed(1)}" height="${R.h}" fill="${color(value)}"/>`;
         if (R.id === 'ch_summer') top_ += `<text class="tl-src tl-t" id="tl-temp" x="${W}" y="${y0 + 7}" text-anchor="end"></text>`;
       }
     } else if (R.kind === 'bars') {
@@ -2511,140 +2562,206 @@ const TLV = { vol: true, mb: true, temp: true };
 function drawTimelineEd() {
   // ONE chart, three aligned strips on the same years (no second y-axis): the ice volume, the yearly mass
   // balance that drives it, and the summer temperature as stripes. The years after the chosen one are dimmed in all three.
-  // As in the Prototype_interface timeline, each strip is named on the left with its value for the chosen year
-  // (label left, icon + figure right), and the strips start right of that column.
+  // Each strip starts to the right of its stacked label and selected-year value.
   const svg = $('tl-chart'), W = svg.clientWidth || 800, sm = W < 640;
-  const LW = sm ? 128 : 236, G = sm ? 8 : 10;                       // left column width, gap between strips
+  const LW = sm ? 106 : 158, G = sm ? 8 : 10;                       // left column width, gap between strips
   // the chart buttons (#tl-show) switch strips off; the strips left share the height of all three
-  const on = TLV, bV = sm ? 54 : 72, bM = sm ? 38 : 42, bT = sm ? 30 : 26;
+  // ex154: on desktop the strips are taller (presentation feedback: a bigger timeline); TL_K must match --dock-h in css/map.css
+  const TL_K = innerWidth > 900 ? (innerHeight > 860 ? 1.25 : 1.15) : 1;
+  const on = TLV, bV = (sm ? 36 : 48) * TL_K, bM = (sm ? 38 : 42) * TL_K, bT = 36 * TL_K;
   const vis = [on.vol, on.mb, on.temp].filter(Boolean).length;
-  const room = bV + bM + bT + 2 * G - (vis - 1) * G, base = (on.vol ? bV : 0) + (on.mb ? bM : 0) + (on.temp ? bT : 0);
-  let f = room / base, hT = on.temp ? bT * f : 0;
-  if (hT > bT * 2) {                                               // the stripes never grow past 2×; the rest goes to the others
-    hT = bT * 2;
-    const rest = base - bT; if (rest) f = (room - hT) / rest;
-  }
+  const chartSize = vis === 3 ? 'small' : vis === 2 ? 'middle' : 'big';
+  const big = chartSize === 'big', showGuides = chartSize !== 'small';
+  svg.dataset.chartSize = chartSize;
+  const room = bV + bM + bT + 2 * G - (vis - 1) * G;
+  const base = (on.vol ? bV : 0) + (on.mb ? bM : 0) + (on.temp ? bT : 0);
+  const f = room / base, hT = on.temp ? bT * f : 0;
   const hV = on.vol ? bV * f : 0, hM = on.mb ? bM * f : 0;
   let yy0 = 0;
   const slot = (o, h) => { if (!o) return [yy0, yy0]; const t = yy0; yy0 = t + h + G; return [t, t + h]; };
-  const [vT, vB] = slot(on.vol, hV), [mT, mB] = slot(on.mb, hM), [tT, tBt] = slot(on.temp, hT);
-  const tB = yy0 - G, AX = tB + (BLK && !sm ? 24 : 16);   // block look: room for the larger year numbers under the chart
+  const [vT, vB] = slot(on.vol, hV), [mT, mB] = slot(on.mb, hM), [tT] = slot(on.temp, hT);
+  const tB = yy0 - G, AX = tB + (sm ? 16 : 24);
   svg.setAttribute('viewBox', `0 0 ${W} ${AX + 2}`);
   svg.style.height = (AX + 2) + 'px';
+  // The intro and map share the same figure position across viewport sizes.
+  const yearBox = $('year-out').getBoundingClientRect();
+  const heroCard = $('hero-card');
+  heroCard.style.setProperty('--hero-figure-top', `${yearBox.top}px`);
+  heroCard.style.setProperty('--hero-figure-left', `${yearBox.left}px`);
   // the year slider covers only the strips, not the left column
   const yrIn = $('year'); yrIn.style.left = LW + 'px'; yrIn.style.width = (W - LW) + 'px';
   const rows = MB.catchments.Switzerland, PW = W - LW;
-  const X = (y) => LW + 4 + (y - Y0) / (Y1 - Y0) * (PW - 8);
+  const edge = showGuides ? 6 : 4;
+  const X = (y) => LW + edge + (y - Y0) / (Y1 - Y0) * (PW - 2 * edge);
   const bw = Math.max(1, (PW - 8) / (Y1 - Y0) - (sm ? 0.4 : 1.2)), sw = (PW - 8) / (Y1 - Y0) + 0.6;
   let out = '';
-  // left column: name (and a dim second line when the strip is tall enough), icon + value at the right of the column
-  const ICO = {
-    vol: 'M3 18 10 6l3 5 3-3 5 10z',
-    mb: 'M4 12h16M7 9V5m5 10v4m5-10V3',
-    temp: 'M10 3a2 2 0 0 1 4 0v10a4 4 0 1 1-4 0zM12 7v9',
-  };
-  const cell = (k, top, h, name, sub, id) => {
-    if (sm) return `<line class="tl-sep" x1="0" x2="${LW - 10}" y1="${top.toFixed(1)}" y2="${top.toFixed(1)}"/>`
-      + `<text class="tl-row" x="0" y="${(top + 11).toFixed(1)}">${name}</text>`
-      + `<text class="tl-lv" id="${id}" x="0" y="${(top + 27).toFixed(1)}"></text>`;
-    const cy = top + h / 2, two = false, ny = cy + 3.5;   // one line only: the name (no unit line, no rule)
-    const vx = LW - 18, isz = 12;
-    return `<line class="tl-sep" x1="0" x2="${LW - 12}" y1="${top.toFixed(1)}" y2="${top.toFixed(1)}"/>`
-      + `<text class="tl-row" x="0" y="${ny.toFixed(1)}">${name}</text>`
-      + (two ? `<text class="tl-sub" x="0" y="${(cy + 11).toFixed(1)}">${sub}</text>` : '')
-      + `<text class="tl-lv" id="${id}" x="${vx}" y="${(cy + (sm ? 4 : 5)).toFixed(1)}" text-anchor="end"></text>`
-      + (`<g class="tl-ico" id="${id}-i" transform="translate(${vx - 118},${(cy - isz / 2).toFixed(1)}) scale(${isz / 24})"><path d="${ICO[k]}"/></g>`);
+  const icons = { vol: 'ice-volume', mb: 'mass-balance', temp: 'summer-temperature' };
+  const cell = (chart, top, height, name, id) => {
+    const labelY = top + (height - 36) / 2 + 11;
+    const valueY = labelY + 21;
+    const x = sm ? 0 : 19;
+    return `<text class="tl-row" x="0" y="${labelY.toFixed(1)}">${name}</text>
+      <text class="tl-lv" id="${id}" x="${x}" y="${valueY.toFixed(1)}"></text>`
+      + (sm ? '' : `<g class="tl-ico" id="${id}-i" transform="translate(0,${(valueY - 11).toFixed(1)}) scale(.5)"><use href="#icon-${icons[chart]}" width="24" height="24"/></g>`);
   };
 
-  // 01 ice volume: ice left (ice blue) under the curve, ice lost since 1915 up to the 1915 level (loss colour)
-  const vmax = V1915(), Y = (q) => vB - q / vmax * hV;
-  const pts = rows.map((r) => [X(r[0]).toFixed(1), Y(r[3]).toFixed(1)]);
-  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0]},${p[1]}`).join('');
-  if (on.vol) out += cell('vol', vT, hV, 'Ice volume', sm ? 'left · lost' : 'left · lost since 1915', 'tl-v1')
-    + `<path d="M${X(Y0)},${vT}L${X(Y1)},${vT}${pts.slice().reverse().map((p) => `L${p[0]},${p[1]}`).join('')}Z" fill="${ACC}" fill-opacity=".75"/>`
-    + `<path d="${line}L${X(Y1)},${vB}L${X(Y0)},${vB}Z" fill="${ICE_HEX}" fill-opacity=".75"/>`;
+  // Volume uses a zero baseline. Cyan is the shortfall below the 1915 volume.
+  const referenceVolume = V1915();
+  const maxVolume = Math.max(...rows.map((row) => row[3]));
+  const tickStep = 25;
+  const upperVolume = showGuides ? Math.ceil(maxVolume / tickStep) * tickStep : maxVolume;
+  const Y = (volume) => vB - volume / upperVolume * hV;
+  const xStart = X(Y0), xEnd = X(Y1), referenceY = Y(referenceVolume);
+  const points = rows.map(([year, , , volume]) => `${X(year).toFixed(2)},${Y(volume).toFixed(2)}`).join('L');
+  const curve = `M${points}`;
+  if (on.vol) out += cell('vol', vT, hV, 'Ice volume', 'tl-v1')
+    + `<defs><clipPath id="tl-vol-loss"><rect x="${xStart}" y="${referenceY}" width="${xEnd - xStart}" height="${vB - referenceY}"/></clipPath></defs>
+    <path d="${curve}L${xEnd},${referenceY}L${xStart},${referenceY}Z" clip-path="url(#tl-vol-loss)" fill="${ACC}" fill-opacity=".75"/>
+    <path id="tl-volume-area" d="${curve}L${xEnd},${vB}L${xStart},${vB}Z" fill="${ICE_HEX}" fill-opacity=".75"/>`;
 
-  // 02 mass balance: bars from an implicit zero, loss down (loss colour), gain up (ice blue)
-  const mbs = rows.filter((r) => r[2] != null).map((r) => r[2]);
-  const lo = Math.min(...mbs), hi = Math.max(0.2, ...mbs), k = hM / (hi - lo), z0 = mT + hi * k;
-  if (on.mb) out += cell('mb', mT, hM, 'Mass balance', 'm water eq. / year', 'tl-v2');
-  if (on.mb) for (const r of rows) {
-    if (r[2] == null) continue;
-    const h = Math.max(0.8, Math.abs(r[2]) * k);
-    out += `<rect data-y="${r[0]}" x="${(X(r[0]) - bw / 2).toFixed(1)}" y="${(r[2] < 0 ? z0 : z0 - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" fill="${r[2] < 0 ? ACC : ICE_HEX}"/>`;
+  const guide = (label, y, top, bottom) => {
+    const labelY = Math.max(top + 9, Math.min(bottom - 2, y + 3));
+    return `<text class="tl-value-tick" x="${xStart - 8}" y="${labelY}" text-anchor="end">${label}</text>`;
+  };
+  let guides = '';
+  if (showGuides && on.vol) {
+    const step = big ? tickStep : 4 * tickStep;
+    const lastTick = Math.floor(upperVolume / step) * step;
+    for (let tick = 0; tick <= lastTick; tick += step) {
+      guides += guide(`${tick}${tick === lastTick ? ' km³' : ''}`, Y(tick), vT, vB);
+    }
+    guides += `<path class="tl-volume-curve" d="${curve}"/>`;
   }
 
-  // 03 summer temperature: one stripe per year, colour = anomaly vs 1961-1990 (MeteoSwiss)
-  const ser = TSER(), vals = ser ? ser.values.filter(([yy, a]) => yy >= Y0 && yy <= Y1 && a != null) : [];
-  if (on.temp) out += cell('temp', tT, hT, sm ? 'Summer temp.' : 'Summer temperature', 'vs 1961–1990', 'tl-v3');
-  if (on.temp) for (const [yy, a] of vals) out += `<rect data-y="${yy}" x="${(X(yy) - sw / 2).toFixed(1)}" y="${tT}" width="${sw.toFixed(1)}" height="${hT}" fill="${stripeColor(a)}"/>`;
+  // 02 mass balance: loss bars extend below zero and gain bars above it.
+  const mbs = rows.filter((r) => r[2] != null).map((r) => r[2]);
+  const lo = Math.min(...mbs), hi = Math.max(0.2, ...mbs), k = hM / (hi - lo), z0 = mT + hi * k;
+  if (on.mb) {
+    out += cell('mb', mT, hM, 'Mass balance', 'tl-v2');
+    for (const r of rows) {
+      if (r[2] == null) continue;
+      const magnitude = Math.abs(r[2]) * k;
+      const h = showGuides ? magnitude : Math.max(0.8, magnitude);
+      out += `<rect data-y="${r[0]}" x="${(X(r[0]) - bw / 2).toFixed(1)}" y="${(r[2] < 0 ? z0 : z0 - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(2)}" fill="${r[2] < 0 ? 'var(--mass-balance-loss-bar)' : ICE_HEX}"/>`;
+    }
+    if (showGuides) {
+      const topTick = Math.floor(hi), bottomTick = Math.ceil(lo);
+      const ticks = big ? Array.from({ length: topTick - bottomTick + 1 }, (_, i) => topTick - i)
+        : new Set([topTick, 0, bottomTick]);
+      for (const tick of ticks) {
+        const label = tick > 0 ? `+${tick}` : tick < 0 ? `−${-tick}` : '0';
+        guides += guide(label, z0 - tick * k, mT, mB);
+      }
+    }
+  }
+
+  // 03 summer temperature: one stripe per year, scaled across the observed Swiss summer means.
+  const vals = summerRows(TSER()), summerColor = summerStripeScale(vals);
+  let temperatureMarker = null;
+  const temperatureKeyHeight = on.temp && showGuides && vals.length ? 22 : 0;
+  const temperaturePlotTop = tT + temperatureKeyHeight;
+  if (on.temp) {
+    const plotTop = temperaturePlotTop, plotHeight = hT - temperatureKeyHeight;
+    out += cell('temp', plotTop, plotHeight, sm ? 'Summer temp.' : 'Summer temperature', 'tl-v3');
+    for (const [yy, , temperature] of vals) {
+      out += `<rect data-y="${yy}" x="${(X(yy) - sw / 2).toFixed(1)}" y="${plotTop}" width="${sw.toFixed(1)}" height="${plotHeight}" fill="${summerColor(temperature)}"/>`;
+    }
+    if (temperatureKeyHeight) {
+      const temperatures = vals.map(([, , mean]) => mean);
+      const min = Math.min(...temperatures), max = Math.max(...temperatures);
+      const keyWidth = Math.min(big ? 150 : 92, Math.max(36, PW - 110));
+      const keyX = xStart + 32, keyY = tT + 5, labelY = keyY + 7;
+      out += `<g class="tl-temperature-key" role="group" aria-label="Summer temperature scale">
+        <defs><linearGradient id="tl-temperature-ramp">
+          <stop offset="0%" stop-color="${summerColor(min)}"/>
+          <stop offset="50%" stop-color="${summerColor((min + max) / 2)}"/>
+          <stop offset="100%" stop-color="${summerColor(max)}"/>
+        </linearGradient></defs>
+        <text class="tl-value-tick" x="${xStart}" y="${labelY}">${min.toFixed(1)}</text>
+        <rect x="${keyX}" y="${keyY}" width="${keyWidth}" height="6" fill="url(#tl-temperature-ramp)"/>
+        <text class="tl-value-tick" x="${keyX + keyWidth + 8}" y="${labelY}">${max.toFixed(1)} °C</text>
+        ${big ? `<circle id="tl-temperature-marker" cy="${keyY + 3}" r="4" fill="#fff" stroke="#1d2329"/>` : ''}
+      </g>`;
+      if (big) temperatureMarker = { keyX, keyWidth, min, max };
+    }
+  }
 
   let ax = '';
-  for (const y of [1915, 1940, 1960, 1980, 2000, Y1]) ax += `<text class="tl-ax" x="${X(y)}" y="${AX}" text-anchor="${y === Y0 ? 'start' : y === Y1 ? 'end' : 'middle'}">${y}</text>`;
-  svg.innerHTML = `<rect id="tl-span" y="0" height="${tB}" fill="${INKC}" fill-opacity=".06"/>${out}${ax}
-    <line id="tl-cmp" y1="0" y2="${tB}"/><line id="tl-cur" y1="0" y2="${tB}"/>
+  const axisYears = big && W >= 850
+    ? [Y0, 1930, 1940, 1950, 1960, 1970, 1980, 1990, 2000, 2010, Y1]
+    : [Y0, 1940, 1960, 1980, 2000, Y1];
+  for (const y of axisYears) ax += `<text class="tl-ax" x="${X(y)}" y="${AX}" text-anchor="${y === Y0 ? 'start' : y === Y1 ? 'end' : 'middle'}">${y}</text>`;
+  svg.innerHTML = `<rect id="tl-span" y="0" height="${tB}" fill="${INKC}" fill-opacity=".06"/>${out}${guides}${ax}
+    <line id="tl-cmp" y1="0" y2="${tB}"/><line id="tl-cur" class="${showGuides ? 'tl-detail-cursor' : ''}" y1="0" y2="${tB}"/>
     <circle id="tl-dot" r="4" fill="${INKC}" stroke="#121927" stroke-width="2"/>`;
   // the later years of the volume area dimmed like the bars and stripes
   const fut = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
   fut.setAttribute('y', vT); fut.setAttribute('height', hV); fut.setAttribute('fill', '#121927'); fut.setAttribute('fill-opacity', '.62');
-  if (on.vol) svg.querySelector('path:nth-of-type(2)').after(fut);
+  if (on.vol) $('tl-volume-area').after(fut);
   $('tl-dot').style.display = on.vol ? '' : 'none';
-  // the icon sits just left of its figure, whatever the figure's width
-  const ico = (id) => {
-    const t = $(id), g = $(id + '-i'); if (!t || !g) return;
-    const ll = t.querySelector('.tl-ll'), n = t.textContent.length - (ll ? ll.textContent.length : 0);
-    const isz = 12, w = n > 0 ? t.getSubStringLength(0, n) : 0;
-    g.setAttribute('transform', `translate(${(LW - 18 - w - isz - 7).toFixed(1)},${(+t.getAttribute('y') - isz + 1).toFixed(1)}) scale(${isz / 24})`);
+  const matchFigureIcon = (id) => {
+    const value = $(id), icon = $(id + '-i');
+    if (icon) icon.style.fill = getComputedStyle(value.firstElementChild === value.firstChild ? value.firstElementChild : value).fill;
+  };
+  // Give the integer and fractional parts a shared anchor at the decimal point.
+  const decimalX = (sm ? 0 : 19) + 33;
+  const figure = (value, unit) => {
+    const point = value.indexOf('.');
+    if (point < 0) return value;
+    return `<tspan class="tl-number" x="${decimalX}" text-anchor="end">${value.slice(0, point)}</tspan><tspan class="tl-number" x="${decimalX}">${value.slice(point)}<tspan class="tl-lu"> ${unit}</tspan></tspan>`;
   };
   const loss = (v) => v < 0 ? ' tl-neg' : v > 0 ? ' tl-pos' : '';
   const upd = (yr) => {
     const fx = X(Math.max(Y0, Math.min(Y1, yr)));
     fut.setAttribute('x', fx); fut.setAttribute('width', Math.max(0, X(Y1) - fx));
     const r = rowAt(yr), t = tempAt(yr);
-    const dV = r ? +(r[3] - vmax).toFixed(1) : 0, dVs = dV === 0 ? '0.0' : `${dV > 0 ? '+' : '−'}${fmt(Math.abs(dV), 1)}`;
     if (on.vol) {
       const el = $('tl-v1');
-      el.innerHTML = r ? `${fmt(r[3], 1)}<tspan class="tl-lu"> km³</tspan>` : '–';
-      if (r && sm) el.innerHTML += `<tspan class="tl-ll" dx="6">${dVs}</tspan>`;
-      else if (r && hV >= 30) {
-        el.setAttribute('y', (vT + hV / 2 - 1).toFixed(1));
-        el.innerHTML += `<tspan class="tl-ll" x="${LW - 18}" dy="15">${dVs} km³</tspan>`;
-      } else el.setAttribute('y', (vT + hV / 2 + 5).toFixed(1));
-      ico('tl-v1');
+      el.innerHTML = r ? figure(fmt(r[3], big ? 3 : 1), 'km³') : '–';
+      matchFigureIcon('tl-v1');
     }
     if (on.mb) {
       const el = $('tl-v2'), v = r && r[2];
       el.setAttribute('class', 'tl-lv' + (v != null ? loss(v) : ''));
-      el.innerHTML = v != null ? `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmt(Math.abs(v), 2)}<tspan class="tl-lu"> m</tspan>` : '<tspan class="tl-lu">no value</tspan>';
-      ico('tl-v2');
+      el.innerHTML = v != null ? figure(`${v > 0 ? '+' : v < 0 ? '−' : ''}${fmt(Math.abs(v), big ? 3 : 2)}`, 'm') : '<tspan class="tl-lu">no value</tspan>';
+      matchFigureIcon('tl-v2');
     }
     if (on.temp) {
       const el = $('tl-v3');
-      el.setAttribute('class', 'tl-lv' + (t ? loss(-t[1]) : ''));
-      el.innerHTML = t ? fmtA(t[1]).replace(' °C', '<tspan class="tl-lu"> °C</tspan>') : '<tspan class="tl-lu">no value</tspan>';
-      ico('tl-v3');
-      // the figure (and its thermometer) take the colour of that year's stripe, lifted towards white so it reads on the dark dock
-      const tc = t ? stripeColor(t[1], 0.22) : null, ti = $('tl-v3-i');
+      el.innerHTML = t ? figure(t[2].toFixed(big ? 2 : 1), '°C') : '<tspan class="tl-lu">no value</tspan>';
+      // Lift the stripe color towards white for the numeric readout on the dark dock.
+      const tc = t ? summerColor(t[2], 0.22) : null;
       if (tc) el.style.setProperty('fill', tc, 'important'); else el.style.removeProperty('fill');
-      if (ti) for (const pth of ti.querySelectorAll('path')) { if (tc) pth.style.setProperty('stroke', tc, 'important'); else pth.style.removeProperty('stroke'); }
+      matchFigureIcon('tl-v3');
+      if (temperatureMarker) {
+        const { keyX, keyWidth, min, max } = temperatureMarker;
+        const marker = $('tl-temperature-marker');
+        marker.style.display = t ? '' : 'none';
+        if (t) marker.setAttribute('cx', keyX + keyWidth * (max === min ? 0.5 : (t[2] - min) / (max - min)));
+      }
     }
   };
-  TL = { X, VY: null, DY: (yf) => Y(volAt('Switzerland', yf)), val: (yr) => { upd(yr); return ''; }, W, Hh: tB };
+  const bands = [
+    ...(on.vol ? [{ metric: 'vol', top: vT, bottom: vB }] : []),
+    ...(on.mb ? [{ metric: 'mb', top: mT, bottom: mB }] : []),
+    ...(on.temp ? [{ metric: 'temp', top: temperaturePlotTop, bottom: tT + hT }] : []),
+  ];
+  TL = { X, chartSize, bands, snapCursor: showGuides, VY: null, DY: (yf) => Y(volAt('Switzerland', yf)), val: (yr) => { upd(yr); return ''; }, W, Hh: tB };
   TL.opYr = null;
   drawCursor(Math.round(S.year));
 }
 function renderTemp(yr) {
   const el = $('tl-temp'); if (!el) return;
-  const t = tempAt(yr), ref = TSER() && TSER().reference;
-  el.textContent = !t ? `${yr} · no value` : TL && TL.W < 640 ? `${t[2].toFixed(1)} °C · ${fmtA(t[1])}`
-    : `${yr} · ${t[2].toFixed(1)} °C · ${fmtA(t[1])} vs ${ref} · MeteoSwiss`;
+  const t = tempAt(yr);
+  el.textContent = t ? `${yr} · ${t[2].toFixed(1)} °C` : `${yr} · no value`;
 }
 function drawCursor(yr) {
   if (!TL) return;
-  const x = TL.X(Math.max(Y0, Math.min(Y1, S.year)));
+  const cursorYear = TL.snapCursor ? yr : S.year;
+  const x = TL.X(Math.max(Y0, Math.min(Y1, cursorYear)));
   const c = $('tl-cur'), d = $('tl-dot');
   c.setAttribute('x1', x); c.setAttribute('x2', x);
-  d.setAttribute('cx', x); d.setAttribute('cy', TL.DY ? TL.DY(S.year) : TL.VY ? TL.VY(volAt('Switzerland', S.year)) : 0);
+  d.setAttribute('cx', x); d.setAttribute('cy', TL.DY ? TL.DY(cursorYear) : TL.VY ? TL.VY(volAt('Switzerland', S.year)) : 0);
   if (TL.val && $('tl-val')) $('tl-val').innerHTML = TL.val(yr);
   const xb = TL.X(cmpYear()), cm = $('tl-cmp'), sp = $('tl-span');
   cm.setAttribute('x1', xb); cm.setAttribute('x2', xb); cm.style.display = S.compare ? '' : 'none';
@@ -2794,12 +2911,44 @@ function updateDetailLOD() {
       .sort((a, b) => a.want - b.want);
   }
   const t0 = performance.now();
-  while (D.queue.length && performance.now() - t0 < 8) { const c = D.queue.shift(); if (c.want !== c.res) setChunk(c, c.want); }
+  while (D.queue.length && performance.now() - t0 < 8) {
+    const c = D.queue.shift();
+    if (c.want === c.res) continue;
+    if (c.want === 25 && !altiHas(0, c.E0, c.N1 - c.size, c.E0 + c.size, c.N1)) {   // ex202: fetch the 25 m tiles first, build when they are in
+      if (!c.loading) { c.loading = true; altiLoadTiles(0, c.E0, c.N1 - c.size, c.E0 + c.size, c.N1).then(() => { c.loading = false; if (S.detail === D) D.tick = 0; }); }
+      continue;
+    }
+    setChunk(c, c.want);
+  }
+}
+// ex194: the sharp close-up layer (2048 px painting of the ice and outlines, finer relief chunks) used to exist only
+// around an open glacier or the start area, so zooming in anywhere else showed the coarse Switzerland-wide map and only
+// some glaciers were crisp. Now, once the view is close and has settled, the close-up is rebuilt around what you look
+// at (same data and painting as for a glacier; nothing new is drawn). Rebuilt only when the view has left the middle
+// of the current window or the zoom changed a lot, at most every 1.5 s.
+const AUTO = { t: 0, still: 0, last: null };
+function autoDetail(now) {
+  if (!BLK || EMBED || S.selected || S.fly || INTRO.on || farU.value > 0.35 || !A.meta) { AUTO.last = null; return; }
+  const t = controls.target;
+  if (!AUTO.last || AUTO.last.distanceToSquared(t) > 0.0025) { AUTO.last = t.clone(); AUTO.still = now; return; }
+  if (now - AUTO.still < 450 || now - AUTO.t < 1500) return;
+  const E = E0 + t.x * 1000, N = N0 - t.z * 1000;
+  const span = 2 * TAN * camera.position.distanceTo(t) * Math.max(camera.aspect, 1) * 1000;   // metres across the view
+  const r = Math.min(30000, Math.max(5000, 0.65 * span));   // ex198: up to 60 km across (was 36 km) so middle distances stay sharp
+  const D = S.detail;
+  if (D && D.win) {
+    const w = D.win, side = w.E1 - w.E0, cx = (w.E0 + w.E1) / 2, cy = (w.N0 + w.N1) / 2;
+    // keep the current window while the view sits in its middle and the zoom roughly fits it (the wide start window
+    // of the whole alti3D area is replaced too once you look closer: painted at 2048 px it is ~40 m a pixel)
+    if (Math.abs(E - cx) < side * 0.22 && Math.abs(N - cy) < side * 0.22 && side > 1.4 * r && side < 3.2 * r) return;
+  }
+  AUTO.t = now;
+  buildDetail({ auto: true, bb: [E - r, N - r, E + r, N + r], win: { E0: E - r, E1: E + r, N0: N - r, N1: N + r } });
 }
 function buildHomeDetail() {
   if (!A.meta || S.selected) return;
-  const [w, s, e, n] = A.meta.coverage_lv95;
-  buildDetail({ home: true, bb: [w, s, e, n], win: { E0: w, E1: e, N0: s, N1: n } });
+  const [w, s, e, n] = A.meta.areas?.[0]?.lv95 || A.meta.coverage_lv95;   // ex202: the start area (Aletsch), not all of the Alps
+  return buildDetail({ home: true, bb: [w, s, e, n], win: { E0: w, E1: e, N0: s, N1: n } });
 }
 async function buildDetail(g) {
   clearDetail();
@@ -2822,16 +2971,16 @@ async function buildDetail(g) {
   const D = { chunks: [], mat, smat, imat: iceMaterial(NOCUT, om), gmat: ghostMaterial(NOCUT, om), tex, mtex, g, win, tick: 0, queue: [], ready: false };
   S.detail = D;
   const nc = Math.max(1, Math.round(side / Math.max(2000, side / 8))), size = side / nc;
-  const covs = altiAreas();
   for (let j = 0; j < nc; j++) for (let i = 0; i < nc; i++) {
     const E0c = win.E0 + i * size, N1c = win.N1 - j * size;
-    const alti = covs.some((cov) => !(E0c + size < cov[0] + 150 || E0c > cov[2] - 150 || N1c < cov[1] + 150 || N1c - size > cov[3] - 150));
+    const alti = altiCovers(E0c, N1c - size, E0c + size, N1c);
     D.chunks.push({ E0: E0c, N1: N1c, size, alti, res: 0, want: 100, y: surfaceY(E0c + size / 2, N1c - size / 2, 0), mesh: null, shell: null });
   }
   for (const c of D.chunks) setChunk(c, 100);
   overview.cut.set(b.x + 0.4, b.y + 0.4, b.z - 0.4, b.w - 0.4);
   if (D.chunks.some((c) => c.alti)) {
-    await Promise.all([altiLoadTiles(0, win.E0, win.N0, win.E1, win.N1), altiLoadTiles(1, win.E0, win.N0, win.E1, win.N1)]);
+    // ex202: the 50 m level for the whole window; the 25 m level up front only for a glacier-sized window, else per chunk when the camera comes close (updateDetailLOD)
+    await Promise.all([side <= 22000 ? altiLoadTiles(0, win.E0, win.N0, win.E1, win.N1) : null, altiLoadTiles(1, win.E0, win.N0, win.E1, win.N1)]);
     if (S.detail !== D) return;
   }
   D.ready = true;
@@ -2856,7 +3005,8 @@ function clearDetail() {
 
 // highlight outline for hover / selection
 let hoverLine = null, selLine = null;
-function outlineOf(g, color, opacity, lift) {
+const navHint = { move: false, turn: false, t: 0 };   // ex192-193: each drag hint shows once per visit
+function outlinePoints(g, lift) {
   const arr = [];
   for (const poly of g.coords) for (const ring of poly) {
     const pts = densify(ring, 60);
@@ -2865,16 +3015,103 @@ function outlineOf(g, color, opacity, lift) {
       arr.push(sx(a), surfaceY(a, b) + lift, sz(b), sx(c), surfaceY(c, d) + lift, sz(d));
     }
   }
-  const l = lines(arr, color, opacity);
+  return arr;
+}
+function outlineOf(g, color, opacity, lift) {
+  const l = lines(outlinePoints(g, lift), color, opacity);
   l.renderOrder = 4;
   l.material.depthTest = false;
   return l;
 }
+// Expand each boundary segment in screen space so its width stays fixed as the map zooms.
+function hoverOutlineOf(g) {
+  const points = outlinePoints(g, 0.07);
+  const segments = new THREE.InstancedInterleavedBuffer(new Float32Array(points), 6);
+  const geometry = new THREE.InstancedBufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 0, 1, 0, 1, 1, 0], 3));
+  geometry.setIndex([0, 1, 2, 2, 1, 3]);
+  geometry.setAttribute('segmentStart', new THREE.InterleavedBufferAttribute(segments, 3, 0));
+  geometry.setAttribute('segmentEnd', new THREE.InterleavedBufferAttribute(segments, 3, 3));
+  geometry.instanceCount = points.length / 6;
+  const viewport = new THREE.Vector2();
+  const material = new THREE.ShaderMaterial({
+    // ex171: a finer hover outline, in the site's hairline style: a soft navy halo (1.2 px, 45 %) under a 1.2 px white line (was 4 px black + 2 px white)
+    uniforms: { viewport: { value: viewport }, stroke: { value: new THREE.Color(0x112a45) }, radius: { value: 1.2 }, alpha: { value: 0.45 } },
+    depthTest: false,
+    depthWrite: false,
+    transparent: true,
+    vertexShader: `
+      attribute vec3 segmentStart, segmentEnd;
+      uniform vec2 viewport;
+      varying vec3 local;
+      varying float segmentLength;
+      void main() {
+        vec4 a = projectionMatrix * modelViewMatrix * vec4(segmentStart, 1.0);
+        vec4 b = projectionMatrix * modelViewMatrix * vec4(segmentEnd, 1.0);
+        float frontA = a.z + a.w, frontB = b.z + b.w;
+        if (frontA < 0.0 && frontB < 0.0) {
+          gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+          return;
+        }
+        if (frontA < 0.0 || frontB < 0.0) {
+          vec4 nearPoint = mix(a, b, frontA / (frontA - frontB));
+          if (frontA < 0.0) a = nearPoint; else b = nearPoint;
+        }
+        vec2 delta = (b.xy / b.w - a.xy / a.w) * viewport * 0.5;
+        segmentLength = length(delta);
+        vec2 tangent = segmentLength > 0.001 ? delta / segmentLength : vec2(1.0, 0.0);
+        vec2 normal = vec2(-tangent.y, tangent.x);
+        vec2 offset = 2.5 * (tangent * (2.0 * position.x - 1.0) + normal * position.y);
+        vec4 point = mix(a, b, position.x);
+        point.xy += 2.0 * offset / viewport * point.w;
+        local = vec3(position.x * segmentLength + 2.5 * (2.0 * position.x - 1.0), 2.5 * position.y, 1.0) * point.w;
+        gl_Position = point;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 stroke;
+      uniform float radius;
+      uniform float alpha;
+      varying vec3 local;
+      varying float segmentLength;
+      void main() {
+        vec2 p = local.xy / local.z;
+        float distanceToLine = length(vec2(p.x - clamp(p.x, 0.0, segmentLength), p.y));
+        gl_FragColor = vec4(stroke, alpha * (1.0 - smoothstep(radius - 0.35, radius + 0.35, distanceToLine)));
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  const white = material.clone();
+  white.uniforms.viewport.value = viewport;
+  white.uniforms.stroke.value.set(0xffffff);
+  white.uniforms.radius.value = 0.6;
+  white.uniforms.alpha.value = 0.95;
+  const outline = new THREE.Group();
+  for (const [layer, stroke] of [material, white].entries()) {
+    const mesh = new THREE.Mesh(geometry, stroke);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 4 + layer;
+    mesh.onBeforeRender = () => viewport.set(canvas.clientWidth, canvas.clientHeight);
+    outline.add(mesh);
+  }
+  return outline;
+}
 function setHover(g) {
   if (S.hover === g) return;
   S.hover = g;
-  if (hoverLine) { scene.remove(hoverLine); hoverLine.geometry.dispose(); hoverLine.material.dispose(); hoverLine = null; }
-  // block look: the hovered glacier gets a thin dark outline in every mode (its SGI 2023 extent), so you see
+  if (hoverLine) {
+    scene.remove(hoverLine);
+    if (hoverLine.isGroup) {
+      hoverLine.children[0].geometry.dispose();
+      for (const stroke of hoverLine.children) stroke.material.dispose();
+    } else {
+      hoverLine.geometry.dispose();
+      hoverLine.material.dispose();
+    }
+    hoverLine = null;
+  }
+  // block look: the hovered glacier gets a high-contrast outline in every mode (its SGI 2023 extent), so you see
   // exactly which glacier the name belongs to
   hovGU.value = BLK && g && g !== S.selected && g.p && g.p.idx != null ? g.p.idx : -1;
   if (BLK && g && g !== S.selected) {   // its surroundings: the 2023 extent plus room for the tongue it lost since 1850
@@ -2882,7 +3119,7 @@ function setHover(g) {
     const xa = sx(g.bb[0] - m), xb = sx(g.bb[2] + m), za = sz(g.bb[1] - m), zb = sz(g.bb[3] + m);
     hovBoxU.value.set(Math.min(xa, xb), Math.min(za, zb), Math.max(xa, xb), Math.max(za, zb));
   }
-  if (g && g !== S.selected && (BLK || S.mode !== 'model')) { hoverLine = outlineOf(g, BLK ? 0x10161c : 0x1f6fa8, BLK ? 0.92 : 0.75, 0.07); scene.add(hoverLine); }
+  if (g && g !== S.selected && (BLK || S.mode !== 'model')) { hoverLine = BLK ? hoverOutlineOf(g) : outlineOf(g, 0x1f6fa8, 0.75, 0.07); scene.add(hoverLine); }
   canvas.style.cursor = g ? 'pointer' : '';
 }
 
@@ -2967,7 +3204,7 @@ const HOME_AZ = -0.30, HOME_POLAR = 1.26;
 function homeView() {
   if (S.mode3d && BLK && !EMBED) {
     // block look: all of Switzerland, north up, tilted a little, so the country is recognisable at once
-    const target = new THREE.Vector3(sx(2664000), ySc(600), sz(1166000));   // south of the centre: the country sits above the time bar
+    const target = new THREE.Vector3(sx(2648000), ySc(600), sz(1150000));   // centred on the glacier belt, so zooming in heads for the glaciers; LIFT moves the picture up
     const dist = Math.max(330 / (2 * TAN * aspect), 230 / (2 * TAN)) * 1.22;
     return { target, pos: viewFor(target, dist, 0.62, 0) };
   }
@@ -2982,6 +3219,19 @@ function homeView() {
   const target = new THREE.Vector3(6, 0, 6);
   const dist = Math.max((wKm * 0.50) / Math.tan(hf / 2), (hKm * 0.48) / TAN);
   return { target, pos: viewFor(target, dist, 0.0001, 0) };
+}
+// feedback: the map sits higher on screen (the timeline covers the lower part) without moving the orbit centre off the
+// glaciers: the picture is shifted up by LIFT of the screen height on the overview, fading out as you zoom in
+const LIFT = 0.06;
+function liftView(d) {
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  if (!(BLK && !EMBED && S.mode3d) || !W || !H) { if (camera.view) camera.clearViewOffset(); return; }
+  const hv = homeView(), hd = hv.pos.distanceTo(hv.target);
+  const k = THREE.MathUtils.smoothstep(d, hd * 0.04, hd * 0.30);
+  camera.setViewOffset(W, H, 0, Math.round(H * LIFT * k), W, H);
+  // from the overview the wheel zooms towards the glacier belt (the orbit centre), not towards the cursor, which on
+  // the whole-country view is often over the border or the timeline; closer in it zooms to the cursor again
+  controls.zoomToCursor = d < hd * 0.15;
 }
 function goHome(ms = 1700) {
   const v = homeView();
@@ -3203,10 +3453,8 @@ function edCardEl() {
       <li><i class="gk-lost" style="background:${ACC}"></i><span class="gk-l">Lost since <span class="cmp-y">1915</span></span><b class="gk-lost-v">–</b></li>
     </ul>
     <p class="gl-rem"></p>
-    <p class="gl-note"></p>
-    <a class="tri-block" href="block.html" style="display:none">Open as block →</a>`;
+    <p class="gl-note"></p>`;
   el.querySelector('.ed-x').addEventListener('click', () => clearSelection());
-  el.querySelector('.tri-block').addEventListener('click', (e) => { if (TRI.g) e.currentTarget.href = `block.html?g=${BLOCKS.get(TRI.g.p.sgi)}&year=${Math.round(S.year)}`; });
   document.body.appendChild(el);
   TRI.el = el;
   return el;
@@ -3278,11 +3526,8 @@ function triCardEl() {
     <div class="tri-sub" style="opacity:.65;font-size:10px;margin-bottom:4px"></div>
     <svg viewBox="0 0 ${TRI_W} ${TRI_H + 8}" width="${TRI_W}" height="${TRI_H + 8}" style="display:block;overflow:visible"></svg>
     <div class="tri-loss" style="display:flex;justify-content:space-between;align-items:baseline;margin-top:4px"></div>
-    <div class="tri-note" style="opacity:.6;font-size:9.5px;margin-top:4px"></div>
-    <a class="tri-block" href="block.html" style="display:none;margin-top:10px;padding-top:8px;border-top:1px solid ${isHudDark ? 'rgba(255,255,255,.16)' : 'rgba(20,25,29,.12)'};color:inherit;text-decoration:none;font-weight:700;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase">Open as block <span aria-hidden="true">→</span></a>`;
+    <div class="tri-note" style="opacity:.6;font-size:9.5px;margin-top:4px"></div>`;
   el.querySelector('button').addEventListener('click', () => clearSelection());
-  // the block page (block.html) opens in the year shown here
-  el.querySelector('.tri-block').addEventListener('click', (e) => { if (TRI.g) e.currentTarget.href = `block.html?g=${BLOCKS.get(TRI.g.p.sgi)}&year=${Math.round(S.year)}`; });
   document.body.appendChild(el);
   TRI.el = el;
   return el;
@@ -3310,8 +3555,6 @@ function triPhoto(g, done) {
   };
   next();
 }
-// glaciers that have a block page (block.html?g=<key>): the five key glaciers
-const BLOCKS = new Map([['B36-26', 'aletsch'], ['B56-07', 'gorner'], ['B40-07', 'fiescher'], ['A54g-11', 'unteraar'], ['B43-03', 'rhone']]);
 function showTriCard(g) {
   if (EMBED) return;
   if (BLK) {
@@ -3326,7 +3569,6 @@ function showTriCard(g) {
     TRI.g = g; TRI.key = '';
     el.querySelector('.gl-name').textContent = g.p.name || 'Unnamed glacier';
     el.querySelectorAll('.cmp-y').forEach((c) => { c.textContent = cmpYear(); });
-    el.querySelector('.tri-block').style.display = BLOCKS.has(g.p.sgi) ? 'inline-block' : 'none';
     edPhoto(g);
     el.style.display = 'block';
     document.body.classList.add('has-sel');
@@ -3366,7 +3608,6 @@ function showTriCard(g) {
     TRI.src = ph.src; TRI.key = '';
   });
   TRI.src = null;
-  el.querySelector('.tri-block').style.display = BLOCKS.has(p.sgi) ? 'block' : 'none';
   el.style.display = 'block';
   updateTriCard();
 }
@@ -3408,7 +3649,7 @@ function updateTriCard() {
 // from Prototype_interface 2; 2023 areas are the SGI 2023 outlines of this map.
 let GREC = null, GCANT = null;
 const INV_YEARS = [1850, 1931, 1973, 2010, 2016, 2023];
-const GX = { buttons: new Map(), entries: [], preview: null, refresh: null, waterPath: '', key: '', g: null };
+const GX = { buttons: new Map(), filterActive: false, entries: [], preview: null, refresh: null, waterPath: '', key: '', g: null, finishWater: null, scheduleWater: null };
 const gxInv = (yr) => INV_YEARS.findLast((v) => v <= yr) ?? INV_YEARS[0];
 const gxArea = (g, snap = gxInv(Math.round(S.year))) => snap === 2023 ? g.p.area_km2 : GREC?.[g.p.sgi]?.area?.[snap];
 const gxNum = (v) => v == null ? '–' : v.toLocaleString('en-US', { maximumFractionDigits: 3 });
@@ -3431,54 +3672,132 @@ function gxSync(g) {
   for (const [q, b] of GX.buttons) { if (q === g) b.setAttribute('aria-current', 'location'); else b.removeAttribute('aria-current'); }
   GX.buttons.get(g)?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
 }
-// the Swiss border (swisstopo, as on the map) as a small outline for the water comparison
+// Simplify the swisstopo border in icon coordinates so small bends stay readable.
 function gxWaterIcon(border) {
-  const polys = border.features.flatMap(({ geometry }) => geometry.type === 'MultiPolygon' ? geometry.coordinates : [geometry.coordinates]);
-  GX.waterPath = polys.flatMap((rings) => rings.map((ring) => {
-    const pts = [];
-    for (const [e, n] of ring) {
-      const p = `${Math.round((e - 2480000) / 3000)},${Math.round((1308000 - n) / 3000)}`;
-      if (p !== pts.at(-1)) pts.push(p);
+  const polygons = border.features.flatMap(({ geometry }) =>
+    geometry.type === 'MultiPolygon' ? geometry.coordinates : [geometry.coordinates]);
+  const tolerance = 1.7;
+  GX.waterPath = polygons.flatMap((rings) => rings.map((ring) => {
+    const points = ring.map(([e, n]) => [(e - 2480000) / 3000, (1308000 - n) / 3000]);
+    const simplified = [];
+    function keepCorners(start, end) {
+      const [x, y] = points[start], [ex, ey] = points[end];
+      const dx = ex - x, dy = ey - y, lengthSquared = dx * dx + dy * dy;
+      let farthest = start, maxDistance = tolerance * tolerance;
+      for (let i = start + 1; i < end; i++) {
+        const [px, py] = points[i], ix = px - x, iy = py - y;
+        const fraction = lengthSquared ? Math.max(0, Math.min(1, (ix * dx + iy * dy) / lengthSquared)) : 0;
+        const distance = (ix - fraction * dx) ** 2 + (iy - fraction * dy) ** 2;
+        if (distance > maxDistance) { farthest = i; maxDistance = distance; }
+      }
+      if (farthest === start) simplified.push(points[start]);
+      else {
+        keepCorners(start, farthest);
+        keepCorners(farthest, end);
+      }
     }
-    return `M${pts.join('L')}Z`;
+    keepCorners(0, points.length - 1);
+    return simplified.length >= 3 ? `M${simplified.map((p) => p.map((v) => v.toFixed(1)).join(',')).join('L')}Z` : '';
   })).join('');
 }
 // 9 million people × 150 L per day (Wasser für Wasser; Swiss population, FSO)
 const GX_WATER_L_DAY = 9e6 * 150;
-function gxWater(dv, yr) {
+const GX_HOURS_PER_DAY = 24;
+const GX_HOURS_PER_YEAR = 365 * GX_HOURS_PER_DAY;
+function gxWaterDuration(hours) {
+  const years = Math.floor(hours / GX_HOURS_PER_YEAR);
+  const days = Math.floor((hours % GX_HOURS_PER_YEAR) / GX_HOURS_PER_DAY);
+  const remainder = hours % GX_HOURS_PER_DAY;
+  const part = (value, unit) => `<b class="gx-duration-part">${fmt(value)} <small>${unit}${value === 1 ? '' : 's'}</small></b>`;
+  return [years && part(years, 'year'), days && part(days, 'day'), remainder && part(remainder, 'hour')]
+    .filter(Boolean).join(' ') || '0';
+}
+function gxWater(dv, yr, opening) {
+  GX.finishWater?.();
+  GX.finishWater = GX.scheduleWater = null;
   const box = $('gx-water');
   const adv = dv == null ? null : Math.abs(dv);
-  const lossK = dv > 0 ? 'Ice gain' : dv === 0 ? 'Ice change' : 'Ice loss';
-  const lossV = adv == null ? '—' : `${adv > 0 && adv < .001 ? '&lt;0.001' : gxNum(adv)} <small>km³</small>`;
-  const per = dv == null ? `No year-over-year estimate for ${yr}` : `Modelled · ${yr - 1}–${yr}`;
-  const wrap = (water, method = '') => `<section class="gx-change gx-water">
-    <p class="gx-per gx-cmp-per">${per}</p>
+  const direction = dv > 0 ? 'gain' : dv < 0 ? 'loss' : 'unchanged';
+  const iceLabel = direction === 'unchanged' ? 'Ice change' : `Ice ${direction}`;
+  const iceValue = adv == null ? '—' : `${adv > 0 && adv < .001 ? '&lt;0.001' : gxNum(adv)} <small>km³</small>`;
+  const wrap = (water, method = '') => `<section class="gx-change gx-water" data-direction="${direction}">
     <div class="gx-cmp">
-      <div class="gx-cmp-v"><h3>${lossK}</h3><strong>${lossV}</strong></div>
+      <div class="gx-cmp-v"><h3>Annual ${iceLabel.toLowerCase()}</h3><strong>${iceValue}</strong></div>
+      <svg class="gx-cmp-equals" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14M5 15h14"/></svg>
       <div class="gx-cmp-v"><h3>Water equivalent</h3>${water}</div>
     </div>${method}
   </section>`;
-  if (dv == null || dv >= 0) {
-    box.innerHTML = wrap(`<p class="gx-note">${dv == null ? '—' : 'No modelled ice loss'}</p>`);
+  if (direction === 'unchanged') {
+    box.innerHTML = wrap(`<p class="gx-note">${dv == null ? '—' : 'No modelled ice change'}</p>`);
     return;
   }
   const rho = 900;   // kg/m³, ice density, the same ×0.9 as in the rest of the project (was 850)
-  const litres = -dv * 1e12 * rho / 1000;
+  const litres = adv * 1e12 * rho / 1000;
   const open = box.querySelector('.gx-method')?.open;
-  const hrs = Math.round(litres / GX_WATER_L_DAY * 24), d = Math.floor(hrs / 24), h = hrs % 24;
-  const dur = [d ? `${fmt(d)} <small>${d === 1 ? 'day' : 'days'}</small>` : '', h ? `${h} <small>${h === 1 ? 'hour' : 'hours'}</small>` : '']
-    .filter(Boolean).join(' ') || (litres > 0 ? '&lt;1 <small>hour</small>' : '0 <small>hours</small>');
+  const hours = Math.round(litres / GX_WATER_L_DAY * GX_HOURS_PER_DAY);
+  const finalDuration = hours ? gxWaterDuration(hours) : '&lt;1 <small>hour</small>';
   box.innerHTML = wrap(`
-        <div class="gx-radar"><strong>${dur}</strong><span>of Swiss household water use</span></div>
+        <div class="gx-radar">
+          <strong class="gx-duration" aria-hidden="true">${finalDuration}</strong>
+          <span class="sr">${finalDuration}</span>
+          <span>of Swiss household water use</span>
+        </div>
         <svg class="gx-wicon" viewBox="0 0 126 80" aria-hidden="true">
           <defs><clipPath id="gx-wclip"><path d="${GX.waterPath}" clip-rule="evenodd"/></clipPath></defs>
           <path class="gx-wbase" d="${GX.waterPath}" fill-rule="evenodd"/>
-          <g clip-path="url(#gx-wclip)"><path class="gx-wfill" d="M0 16 Q16 6 32 16 T64 16 T96 16 T128 16 V85 H0Z"/></g>
+          <g clip-path="url(#gx-wclip)"><path class="gx-wfill"/></g>
           <path class="gx-wline" d="${GX.waterPath}"/>
-        </svg>`, `
+        </svg>
+        <p class="gx-sweep-caption">One full fill = 365 days</p>`, `
     <details class="gx-method"${open ? ' open' : ''}><summary>How this is calculated</summary>
-      <p>Converts the modelled ${yr - 1}–${yr} ice loss shown alongside to water with an assumed ice density of ${rho} kg/m³. The household benchmark is 150 L per person per day for 9 million people. <a href="https://wfw.ch/en/water-facts/water-footprint" target="_blank" rel="noopener">Wasser für Wasser</a> · <a href="https://statistik.admin.ch/en/asset/36680494" target="_blank" rel="noopener">Swiss population</a></p>
+      <p>Converts the modelled ${yr - 1}–${yr} ice ${direction} shown alongside to water with an assumed ice density of ${rho} kg/m³. The household benchmark is 150 L per person per day for 9 million people. Each full sweep represents 365 days. The final partial fill shows the remaining days and hours. <a href="https://wfw.ch/en/water-facts/water-footprint" target="_blank" rel="noopener">Wasser für Wasser</a> · <a href="https://statistik.admin.ch/en/asset/36680494" target="_blank" rel="noopener">Swiss population</a></p>
     </details>`);
+  const counter = box.querySelector('.gx-duration');
+  const fill = box.querySelector('.gx-wfill');
+  const { y, height } = box.querySelector('.gx-wbase').getBBox();
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let timer, frame, shownHours = hours;
+
+  const paint = (elapsedHours, phase, ripple) => {
+    const fraction = (elapsedHours % GX_HOURS_PER_YEAR || (elapsedHours > 0 ? GX_HOURS_PER_YEAR : 0)) / GX_HOURS_PER_YEAR;
+    const level = y + height * (1 - fraction);
+    const amplitude = Math.min(3, height * fraction, height * (1 - fraction)) * ripple;
+    const points = Array.from({ length: 33 }, (_, i) => {
+      const surface = level + Math.sin(i * 0.8 - phase) * amplitude;
+      return `${i * 4},${surface.toFixed(2)}`;
+    });
+    fill.setAttribute('d', `M${points.join('L')}L128,85H0Z`);
+  };
+  const finish = () => {
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    shownHours = hours;
+    counter.innerHTML = finalDuration;
+    paint(hours, 0, 0);
+  };
+  GX.finishWater = finish;
+  GX.scheduleWater = (delay = 280) => {
+    finish();
+    if (S.playing || reducedMotion.matches || !hours) return;
+    timer = setTimeout(() => {
+      if (S.playing || reducedMotion.matches) return;
+      const duration = Math.min(8500, 3200 + 850 * Math.floor(hours / GX_HOURS_PER_YEAR));
+      const start = performance.now();
+      const tick = (now) => {
+        const progress = Math.min(1, Math.max(0, (now - start) / duration));
+        if (progress === 1 || reducedMotion.matches) { finish(); return; }
+        const elapsed = hours * progress, wholeHours = Math.floor(elapsed);
+        if (wholeHours !== shownHours) {
+          shownHours = wholeHours;
+          counter.innerHTML = gxWaterDuration(wholeHours);
+        }
+        paint(elapsed, (now - start) / 160, Math.min(1, (1 - progress) * 10));
+        frame = requestAnimationFrame(tick);
+      };
+      frame = requestAnimationFrame(tick);
+    }, delay);
+  };
+  GX.scheduleWater(opening ? 0 : 280);
 }
 // long-term change (from "Prototype_interface_with triangle"): modelled ice volume of this glacier against 1915;
 // the filled triangle is scaled in both directions so its area is the share of ice remaining
@@ -3487,41 +3806,46 @@ function gxHistory(g, yr) {
   if (!Number.isFinite(v) || !(v0 > 0)) return '';
   const f = v / v0, pc = Math.round((f - 1) * 1000) / 10;
   const dir = pc < 0 ? 'loss' : pc > 0 ? 'gain' : 'unchanged', sign = pc < 0 ? '−' : pc > 0 ? '+' : '';
-  const k = Math.sqrt(Math.min(1, Math.max(0, f)));
-  const outer = 'M4 77 50 3l46 74Z', inner = `M${50 - 46 * k} 77 50 ${77 - 74 * k}l${46 * k} ${74 * k}Z`;
+  const triangle = (scale) => `M${50 - 46 * scale} 77 50 ${77 - 74 * scale} ${50 + 46 * scale} 77Z`;
+  const outer = triangle(1), inner = triangle(Math.sqrt(Math.max(0, f)));
   const ph = f > 1 ? null : gxPhoto(g);
   // with the SWISSIMAGE aerial photo of the glacier (as on the earlier triangle card): the ice left shows the clear
   // photo, the share lost the same photo under the loss cyan
-  const tri = f > 1 ? '' : ph ? `<svg viewBox="0 0 100 80" aria-hidden="true">
+  const tri = f > 1 ? `<svg viewBox="0 -3 100 83" aria-hidden="true">
+    <path class="gx-hist-gain" d="${inner}"/>
+    <path class="gx-hist-gain-baseline" d="${outer}"/>
+  </svg>` : ph ? `<svg viewBox="0 0 100 80" aria-hidden="true">
     <defs><clipPath id="gxh-o"><path d="${outer}"/></clipPath><clipPath id="gxh-i"><path d="${inner}"/></clipPath></defs>
-    <g clip-path="url(#gxh-o)">${ph.im}<path d="${outer}" fill="#25b8d9" fill-opacity=".55"/></g>
+    <g clip-path="url(#gxh-o)">${ph.im}<path d="${outer}" fill="#ee6a3a" fill-opacity=".55"/></g>
     <g clip-path="url(#gxh-i)">${ph.im}</g>
-    <path d="${outer}" fill="none" stroke="#0e7f99" stroke-width="1" vector-effect="non-scaling-stroke"/>
+    <path d="${outer}" fill="none" stroke="#bf4a1f" stroke-width="1" vector-effect="non-scaling-stroke"/>
     <path d="${inner}" fill="none" stroke="#fff" stroke-width="1.4" vector-effect="non-scaling-stroke"/>
   </svg>` : `<svg viewBox="0 0 100 80" aria-hidden="true">
     <path class="gx-hist-base" d="${outer}"/>
     <path class="gx-hist-left" d="${inner}"/>
   </svg>`;
-  return `<section class="gx-hist${ph ? ' has-ph' : ''}" data-direction="${dir}" aria-label="Long-term ice volume change">
-    <div><strong>${sign}${gxNum(Math.abs(pc))}%</strong><p>Modelled ice volume change</p><span>${yr === Y0 ? `${Y0} baseline` : `${Y0}–${yr}`}</span>${ph ? `<em class="gx-ph-src">Photo: SWISSIMAGE ${ph.yrs}, swisstopo</em>` : ''}</div>
+  return `<section class="gx-hist${ph ? ' has-ph' : ''}" data-direction="${dir}" aria-label="Modelled ice volume change">
+    <div><strong>${sign}${gxNum(Math.abs(pc))}%</strong><p>Modelled ice volume change</p><span>${yr === Y0 ? `${Y0} baseline` : `${Y0}–${yr}`}</span></div>
     ${tri}
   </section>`;
 }
 // the SWISSIMAGE aerial photo of a glacier for the panel triangle (only inside the photo areas in data-web/swissimage/),
 // fitted so the glacier's outline box covers the triangle (x 4..96, y 3..77)
-function gxPhoto(g) {
+// ex196: outside the five photo areas the triangle shows the Aletsch aerial photo as a neutral mountain picture (by
+// design choice; it is decoration, not the glacier itself).
+const GX_ALETSCH = 'B36-26';
+function gxPhoto(g, fallback = true) {
   const PA = PHOTO && photoFor(g.bb);
-  if (!PA) return null;
+  const stand = () => { const a = fallback && G.find((x) => x.p && x.p.sgi === GX_ALETSCH); return a && a !== g ? gxPhoto(a, false) : null; };
+  if (!PA) return stand();
   const [w, s, e, n] = PA.bounds_lv95, [bw, bs, be, bn] = g.bb;
   const cx = (bw + be) / 2, cy = (bs + bn) / 2;
-  if (!(cx >= w && cx <= e && cy >= s && cy <= n)) return null;
+  if (!(cx >= w && cx <= e && cy >= s && cy <= n)) return stand();
   const k = Math.max(92 / (be - bw), 74 / (bn - bs)), mx = 50, my = 40;
   const im = `<image href="${DATA}swissimage/${PA.file}" x="${(mx - (cx - w) * k).toFixed(1)}" y="${(my - (n - cy) * k).toFixed(1)}" width="${((e - w) * k).toFixed(1)}" height="${((n - s) * k).toFixed(1)}" preserveAspectRatio="none"/>`;
-  const meta = PA.file === PHOTO.file ? PHOTO : (PHOTO.areas || []).find((a) => a.file === PA.file) || {};
-  const ys = (meta.years || []).map(Number).filter(Boolean).sort((a, b) => a - b);
-  return { im, yrs: ys.length ? (ys[0] === ys.at(-1) ? `${ys[0]}` : `${ys[0]}–${ys.at(-1)}`) : 'aerial image' };
+  return { im };
 }
-function gxFacts(g, yr) {
+function gxFacts(g, yr, opening = false) {
   const box = $('gx-facts'), snap = gxInv(yr), key = `${g.p.sgi}:${yr}`;
   if (GX.key === key) return;
   GX.key = key;
@@ -3532,12 +3856,15 @@ function gxFacts(g, yr) {
   const dv = v == null || v0 == null ? null : v - v0;
   const row = (k, val, unit, per) => `<div class="gx-row"><span>${k}<small class="gx-per">${per}</small></span><strong>${val == null ? '—' : `${val} <small>${unit}</small>`}</strong></div>`;
   const sl = len == null ? null : `${len < 0 ? '−' : len > 0 ? '+' : ''}${gxNum(Math.abs(len))}`;
-  box.innerHTML = row('Total surface area', area == null ? null : gxNum(area), 'km²', area == null ? `No mapped area in SGI ${snap}` : `SGI ${snap}`) +
+  box.innerHTML = `<div class="gx-row"><span>Total surface area</span>
+    <strong>${area == null ? '—' : `${gxNum(area)} <small>km²</small>`}</strong>
+  </div>` +
     row('Length change', sl, 'm', len == null ? `No GLAMOS report for ${yr}` : `GLAMOS · reported in ${yr}`) +
     gxHistory(g, yr);
-  gxWater(dv, yr);
+  gxWater(dv, yr, opening);
 }
 function gxShow(g) {
+  if (GX.g !== g) $('gx-detail').querySelector('.gx-detail-scroll').scrollTop = 0;
   GX.g = g; GX.key = '';
   $('gx-name').textContent = g.p.name || 'Unnamed glacier';
   const c = GCANT?.[g.p.sgi];
@@ -3545,33 +3872,44 @@ function gxShow(g) {
   $('gx-cantons').textContent = c?.join(' · ') ?? '';
   $('gx-prev').disabled = !gxAdjacent(g, -1);
   $('gx-next').disabled = !gxAdjacent(g, 1);
-  const blk = $('gx-detail').querySelector('.gx-block');
-  if (blk) blk.hidden = !BLOCKS.has(g.p.sgi);
-  gxFacts(g, Math.round(S.year));
+  gxFacts(g, Math.round(S.year), true);
   gxSync(g);
   $('gx-rail').inert = true;
   $('gx-detail').inert = false;
   document.body.classList.add('gx-detail-open');
 }
 function gxHide() {
+  GX.finishWater?.();
+  GX.finishWater = GX.scheduleWater = null;
   GX.g = null;
   $('gx-rail').inert = !document.body.classList.contains('gx-open');
   $('gx-detail').inert = true;
   document.body.classList.remove('gx-detail-open');
   if (!S.selected) gxSync(null);
 }
-function gxPreview(g) {
+// feedback: hovering down the list must not throw the map around. The glacier is highlighted at once; the camera
+// only moves (if the glacier is off screen) once the pointer has rested on the same name for GX_FLY_DELAY ms
+const GX_FLY_DELAY = 500;
+function gxPreview(g, fly = true) {
   if (GX.preview === g) return;
+  clearTimeout(GX.flyTimer);
   GX.preview = g;
   setHover(g);
-  if (g) {
-    const t = new THREE.Vector3(sx(g.label[0]), g.labelY, sz(g.label[1])), p = t.clone().project(camera);
-    if (Math.abs(p.x) > 0.68 || Math.abs(p.y) > 0.65 || Math.abs(p.z) > 1) {
-      const pos = camera.position.clone().sub(controls.target).add(t);
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) { S.fly = null; setView(t, pos); } else flyTo(t, pos, 650, 0);
-    }
-  }
+  if (g && !fly) GX.flyTimer = setTimeout(() => { if (GX.preview === g) gxPreviewFly(g); }, GX_FLY_DELAY);
+  else if (g) gxPreviewFly(g);
   updateLabels();
+  poke();
+}
+function gxPreviewFly(g) {
+  const t = new THREE.Vector3(sx(g.label[0]), g.labelY, sz(g.label[1])), p = t.clone().project(camera);
+  if (Math.abs(p.x) > 0.68 || Math.abs(p.y) > 0.65 || Math.abs(p.z) > 1) {
+    const pos = camera.position.clone().sub(controls.target).add(t);
+    // ex207: the glide takes longer the further it goes compared with the view (it was always 0.65 s, so from afar,
+    // where a step between glaciers crosses a big part of the screen, the map whipped across)
+    const far = t.distanceTo(controls.target) / Math.max(1, camera.position.distanceTo(controls.target));
+    const ms = THREE.MathUtils.clamp(1000 + 1400 * far, 1100, 1900);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { S.fly = null; setView(t, pos); } else flyTo(t, pos, ms, 0);
+  }
   poke();
 }
 function gxOpen(on) {
@@ -3585,6 +3923,7 @@ function gxOpen(on) {
 function gxWire(glaciers) {
   const rail = $('gx-scroll'), bar = $('gx-scrollbar'), search = $('gx-search'), sort = $('gx-sort');
   const cf = $('gx-canton'), co = $('gx-canton-options'), cs = $('gx-canton-summary');
+  const lossFilter = $('gx-loss-filter');
   $('gx-explore').addEventListener('click', () => gxOpen(true));
   $('gx-hide').addEventListener('click', () => { gxOpen(false); $('gx-explore').focus({ preventScroll: true }); });
   let dragging = false;
@@ -3611,22 +3950,27 @@ function gxWire(glaciers) {
   }
   const maxArea = glaciers.reduce((m, g) => Math.max(m, g.p.area_km2, ...Object.values(GREC?.[g.p.sgi]?.area ?? {})), 1);
   const SCALE = 0.02, maxLog = Math.log1p(maxArea / SCALE);   // logarithmic: small glaciers still differ
-  let entries = [];
+  let candidates = [], entries = [], hasSearchOrCanton = false;
   function rank(animate = false) {
     const snap = gxInv(Math.round(S.year)), asc = sort.value === 'asc';
-    const ranked = entries.map((e) => ({ ...e, area: gxArea(e.g, snap) }));
+    const lossOnly = lossFilter.getAttribute('aria-pressed') === 'true';
+    const ranked = candidates.map((entry) => {
+      const { g, baseline } = entry;
+      const area = gxArea(g, snap);
+      const severe = area != null && baseline != null && area < gxArea(g, baseline) * 0.25;
+      return { ...entry, area, severe };
+    }).filter(({ severe }) => !lossOnly || severe);
     ranked.sort((a, b) => gxCmp(a.area, b.area, asc) || a.i - b.i);
-    const changed = ranked.some(({ button }, i) => button !== entries[i].button);
+    const changed = ranked.length !== entries.length || ranked.some(({ button }, i) => button !== entries[i].button);
     const prev = new Map();
     if (changed && animate && !$('gx-rail').inert && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const rb = rail.getBoundingClientRect();
       for (const { button } of entries) { const r = button.getBoundingClientRect(); if (r.bottom > rb.top && r.top < rb.bottom) prev.set(button, r); }
     }
-    for (const { g, button, area, baseline } of ranked) {
+    for (const { button, area, baseline, severe } of ranked) {
       button.style.setProperty('--card-scale', Math.log1p((area ?? 0) / SCALE) / maxLog);
       button.classList.toggle('gx-small', area != null && area < 4);
       button.style.setProperty('--name-fade', `${10 + 90 * Math.min(1, (area ?? 4) / 4)}%`);
-      const severe = area != null && baseline != null && area < gxArea(g, baseline) * 0.25;
       button.classList.toggle('gx-severe', severe);
       const mapped = area == null ? `No SGI ${snap} area` : `${gxNum(area)} km² · SGI ${snap}`;
       const label = severe ? `${mapped} · Lost over 75% of its SGI ${baseline} area` : mapped;
@@ -3646,6 +3990,18 @@ function gxWire(glaciers) {
       }
     }
     entries = ranked;
+    const filterActive = lossOnly || hasSearchOrCanton;
+    if (filterActive || GX.filterActive) poke();
+    GX.filterActive = filterActive;
+    const empty = $('gx-empty');
+    empty.textContent = 'No matching glaciers';
+    if (lossOnly) empty.textContent += ` with more than 75% loss in SGI ${snap}`;
+    empty.hidden = entries.length > 0;
+    $('gx-first').disabled = $('gx-last').disabled = entries.length === 0;
+    if (GX.g) {
+      $('gx-prev').disabled = !gxAdjacent(GX.g, -1);
+      $('gx-next').disabled = !gxAdjacent(GX.g, 1);
+    }
     upBar();
   }
   GX.refresh = () => rank(true);
@@ -3653,9 +4009,10 @@ function gxWire(glaciers) {
     if (GX.preview) gxPreview(null);
     const terms = norm(search.value.trim()).split(/\s+/);
     const sel = new Set([...co.querySelectorAll(':checked')].map((i) => i.value));
+    hasSearchOrCanton = Boolean(search.value.trim() || sel.size);
     cs.textContent = sel.size ? `Cantons (${sel.size})` : 'All cantons';
     const res = catalog.filter(({ q, cantons }) => (!sel.size || cantons.some((c) => sel.has(c))) && terms.every((t) => q.includes(t)));
-    entries = res.map(({ g, name, baseline }, i) => {
+    candidates = res.map(({ g, name, baseline }, i) => {
       const button = document.createElement('button');
       button.type = 'button';
       button.setAttribute('aria-label', name);
@@ -3663,17 +4020,17 @@ function gxWire(glaciers) {
       nl.className = 'gx-card-name'; nt.className = 'gx-card-text'; nt.textContent = name; nl.appendChild(nt);
       let anim;
       const startScroll = () => {
-        if (anim || !button.classList.contains('gx-small') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        const dist = nt.offsetWidth - nl.clientWidth;
+        if (anim || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const dist = nl.scrollWidth - nl.clientWidth;
         if (dist <= 0) return;
         nl.classList.add('is-scrolling');
-        anim = nt.animate([{ transform: 'translateX(0)' }, { transform: `translateX(-${dist}px)` }], { delay: 320, duration: Math.max(550, dist * 24), fill: 'forwards' });
+        anim = nt.animate([{ transform: 'translateX(0)' }, { transform: `translateX(-${dist}px)` }], { delay: 180, duration: Math.max(550, dist * 24), fill: 'forwards' });
       };
       const stopScroll = () => {
         if (button.matches(':hover, :focus-visible')) return;
         anim?.cancel(); anim = undefined; nl.classList.remove('is-scrolling');
       };
-      button.addEventListener('pointerenter', (e) => { if (e.pointerType === 'touch') return; gxPreview(g); startScroll(); });
+      button.addEventListener('pointerenter', (e) => { if (e.pointerType === 'touch') return; gxPreview(g, false); startScroll(); });
       button.addEventListener('focus', startScroll);
       button.addEventListener('pointerleave', () => { if (GX.preview === g) gxPreview(null); stopScroll(); });
       button.addEventListener('blur', stopScroll);
@@ -3690,19 +4047,24 @@ function gxWire(glaciers) {
       return { g, button, baseline, i };
     });
     rank();
-    $('gx-empty').hidden = entries.length > 0;
-    $('gx-first').disabled = $('gx-last').disabled = entries.length === 0;
     gxSync(S.selected);
   }
   const jump = (e) => e?.button.scrollIntoView({ block: 'start', inline: 'start', behavior: 'instant' });
   $('gx-first').onclick = () => jump(entries[0]);
   $('gx-last').onclick = () => jump(entries.at(-1));
+  lossFilter.addEventListener('click', () => {
+    lossFilter.setAttribute('aria-pressed', lossFilter.getAttribute('aria-pressed') !== 'true');
+    if (GX.preview) gxPreview(null);
+    rank();
+  });
   search.addEventListener('input', render);
   co.addEventListener('change', render);
   sort.addEventListener('change', () => rank(true));
+  $('gx-all').textContent = `All ${gxNum(glaciers.length)} glaciers`;   // feedback: show the total in the list
   $('gx-all').onclick = () => {
     clearSelection(); goHome();
     search.value = '';
+    lossFilter.setAttribute('aria-pressed', 'false');
     for (const cb of co.querySelectorAll(':checked')) cb.checked = false;
     cf.open = false;
     render();
@@ -3752,11 +4114,6 @@ async function gxLoad(border) {
     const [rec, can] = await Promise.all(['glacier_records.json', 'glacier_cantons.json'].map((f) => fetch(DATA + f).then((r) => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.json(); })));
     GREC = rec; GCANT = can.cantons;
     gxWaterIcon(border);
-    // "Open as block" for the five glaciers that have a block page
-    const a = document.createElement('a');
-    a.className = 'gx-block'; a.href = 'block.html'; a.hidden = true; a.textContent = 'Open as block →';
-    a.addEventListener('click', (e) => { if (S.selected) e.currentTarget.href = `block.html?g=${BLOCKS.get(S.selected.p.sgi)}&year=${Math.round(S.year)}`; });
-    $('gx-detail').appendChild(a);
     gxWire([...G].sort((a, b) => b.p.area_km2 - a.p.area_km2));
     if (S.selected) gxShow(S.selected);
   } catch (e) { console.warn('glacier explorer data not loaded', e); }
@@ -3992,7 +4349,7 @@ function updateLabels() {
     if (placed.length > 14) break;
   }
   for (const [g, el] of labelEls) if (!used.has(g)) el.style.opacity = 0;
-  if (BLK && !EMBED) updateMarkers(W, Hh, blocks, dist);
+  if (BLK && !EMBED) { updateMarkers(W, Hh, blocks, dist); updateLabels.blocks = blocks; }
   updateCoords(W, Hh, blocks);
 }
 function wgsToLv95(lat, lon) {
@@ -4122,6 +4479,16 @@ function wire() {
     const g = hit && glacierAt(hit.E, hit.N);
     if (g) focusGlacier(g);
   });
+  // ex195: double-click the map (not a glacier) to glide in towards that point, half the distance
+  canvas.addEventListener('dblclick', (e) => {
+    if (!BLK || EMBED || INTRO.on) return;
+    const hit = pickGround(e.clientX, e.clientY);
+    if (!hit || glacierAt(hit.E, hit.N)) return;
+    const t = new THREE.Vector3(sx(hit.E), surfaceY(hit.E, hit.N), sz(hit.N));
+    const off = camera.position.clone().sub(controls.target);
+    const len = Math.max(controls.minDistance * 1.1, off.length() * 0.5);
+    flyTo(t, t.clone().add(off.setLength(len)), 700, 0);
+  });
   canvas.addEventListener('pointermove', (e) => {
     if (e.buttons) { $('tip').hidden = true; return; }
     pending = e;
@@ -4155,6 +4522,17 @@ function wire() {
   yr.addEventListener('change', () => { S.dragging = false; });
   yr.addEventListener('pointerup', () => { S.dragging = false; });
   $('play').onclick = () => setPlaying(!S.playing);
+  // + / - keys zoom along the line of sight towards the point the camera looks at, within the usual limits
+  const zoomBy = (k) => {
+    const t = controls.target.clone(), d = camera.position.clone().sub(t);
+    const len = THREE.MathUtils.clamp(d.length() * k, controls.minDistance * 1.05, controls.maxDistance * 0.98);
+    flyTo(t, t.clone().add(d.setLength(len)), 450, 0);
+  };
+  window.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+    if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomBy(0.6); }
+    if (e.key === '-' || e.key === '_') { e.preventDefault(); zoomBy(1 / 0.6); }
+  });
   // chart buttons: each one shows or hides one strip; the last one shown stays on
   const tlShow = $('tl-show');
   if (tlShow) tlShow.addEventListener('click', (e) => {
@@ -4167,10 +4545,22 @@ function wire() {
   const tip = $('tl-tip');
   yr.addEventListener('pointermove', (e) => {
     const rc = yr.getBoundingClientRect();
-    const y = Math.round(Y0 + Math.max(0, Math.min(1, (e.clientX - rc.left - 7) / (rc.width - 14))) * (Y1 - Y0));
+    const inset = TL?.snapCursor ? 6 : 7;
+    const y = Math.round(Y0 + Math.max(0, Math.min(1, (e.clientX - rc.left - inset) / (rc.width - 2 * inset))) * (Y1 - Y0));
     const r = rowAt(y);
     const t = tempAt(y);
-    tip.innerHTML = `${y}${t ? ` · summer ${t[2].toFixed(1)} °C (${fmtA(t[1])})` : TSER() ? ' · no temperature' : ''} · ${r[2] == null ? '–' : (r[2] > 0 ? '+' : '') + r[2].toFixed(2) + ' m w.e.'} · ${r[3].toFixed(1)} km³`;
+    const detailed = TL?.chartSize === 'big';
+    const chartRect = $('tl-chart').getBoundingClientRect();
+    const pointerY = e.clientY - chartRect.top;
+    const band = TL?.bands?.find(({ top, bottom }) => pointerY >= top && pointerY < bottom);
+    if (TL?.bands && !band) { tip.hidden = true; return; }
+    const values = [y];
+    if (!band || band.metric === 'vol') values.push(`${r[3].toFixed(detailed ? 3 : 1)} km³`);
+    if (!band || band.metric === 'mb') values.push(r[2] == null ? 'No mass balance' : `${r[2] > 0 ? '+' : ''}${r[2].toFixed(detailed ? 3 : 2)} m`);
+    if ((!band && (t || TSER())) || band?.metric === 'temp') {
+      values.push(t ? `Summer ${t[2].toFixed(detailed ? 2 : 1)} °C` : 'No temperature');
+    }
+    tip.textContent = values.join(' · ');
     tip.style.left = (e.clientX - rc.left) + 'px'; tip.hidden = false;
     if (BLK) {
       // block look: the tip sits 12px above whatever lies just above the chart (the figures row, the map key),
@@ -4248,6 +4638,34 @@ function frame(now) {
   } else farU.value = 0;
   updateGlDots();
   if (BLK) { glTag(); hovOnU.value += ((hovGU.value >= 0 && farU.value < 0.5 ? 1 : 0) - hovOnU.value) * Math.min(1, dt * 6); }
+  // ex184+: from afar the glaciers are only dots; the hover outline would pile up on the neighbours, so it shows only
+  // once the dots fade (same threshold as the dots box)
+  if (BLK && hoverLine) hoverLine.visible = dotsKU.value < 0.25;
+  // ex191: close up the map is moved like a map - press and drag pans (right-drag turns); from afar drag still turns
+  // the whole of Switzerland. OrbitControls reads the buttons at pointerdown, so a drag never switches midway.
+  if (BLK && !EMBED && S.mode3d) {
+    // ex193: with a glacier open, a drag turns the view around it (tilt down, turn sideways) and right-drag moves;
+    // close up without a glacier a drag moves the map; from afar a drag turns Switzerland
+    // ex208c: close up a drag moves the map and Shift + drag turns it (all the way round), with or without a glacier
+    // open; OrbitControls turns a pan drag into a turn while Shift (or Cmd / Ctrl) is held. From afar a drag turns.
+    const near = farU.value < 0.5, pan = near;
+    // ex192: a hand cursor where a drag moves the map; the first time a short hint says how (once for moving the map,
+    // once for turning a glacier)
+    document.body.classList.toggle('map-near', near);
+    const calm = !S.fly && !INTRO.on && !document.body.classList.contains('intro') && $('howto')?.hidden !== false;
+    const hintKey = S.selected ? 'turn' : near ? 'move' : null;
+  if (!hintKey && navHint.t) { $('map-hint')?.classList.remove('on'); }   // ex200: the hint goes when you leave the close view (it stayed over the whole-country view)
+    if (hintKey && calm && !navHint[hintKey]) {
+      navHint[hintKey] = true; const h = $('map-hint');
+      if (h) {
+        h.textContent = hintKey === 'turn' ? 'Drag to move · Shift + drag to turn the glacier · scroll to zoom' : 'Drag to move · Shift + drag to turn · double-click to zoom in';
+        h.classList.add('on'); clearTimeout(navHint.t); navHint.t = setTimeout(() => h.classList.remove('on'), 5000);
+      }
+    }
+    controls.mouseButtons.LEFT = pan ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
+    controls.mouseButtons.RIGHT = pan ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN;
+    controls.touches.ONE = pan ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;
+  }
   if (INTRO.on) introFrame(now);
   else if (S.playing) {
     S.target = Math.min(Y1, S.target + dt * 8);
@@ -4295,11 +4713,13 @@ function frame(now) {
   if (camera.position.y < ground) camera.position.y = ground;
   const d = controls.getDistance();
   camera.near = Math.max(0.05, d * 0.01); camera.far = d * 4 + 600;
+  liftView(d);
   camera.updateProjectionMatrix();
   const pxScale = canvas.clientHeight * renderer.getPixelRatio() / (2 * TAN);
   if (ptsMesh) ptsMesh.material.uniforms.uScale.value = pxScale;
   if (meltPtsMesh) meltPtsMesh.material.uniforms.uScale.value = pxScale;
   fogR.value.set(d * 0.8, d * 2.3);
+  autoDetail(now);
   updateDetailLOD();
   climbFrame(dt);
   if (changed() || (POINTS && iceOnU.value > 0.01)) poke();
@@ -4322,7 +4742,12 @@ function frame(now) {
   renderer.render(skyScene, skyCam);
   renderer.setRenderTarget(null);
   composer.render();
-  if (active) { labelsSettled = false; if (++labelTick % 3 === 0) updateLabels(); }
+  if (active) {
+    labelsSettled = false;
+    if (++labelTick % 3 === 0) updateLabels();
+    // ex200: the glacier dots follow the camera every frame (they lagged three frames and drifted off the map in a fast flight)
+    else if (BLK && !EMBED && dotsKU.value > 0.005 && updateLabels.blocks) updateMarkers(canvas.clientWidth, canvas.clientHeight, updateLabels.blocks, vDist());
+  }
   else if (!labelsSettled) { labelsSettled = true; updateLabels(); }
 }
 
@@ -4367,8 +4792,8 @@ function frame(now) {
     buildOverview(border);
     if (BLK && !EMBED) buildGeography();
     if (BLK && !EMBED) gxLoad(border);
-    if (BLK) loadHistory();
-    buildHomeDetail();
+    const histP = BLK ? loadHistory() : null;   // ex204: awaited below, before the loading screen goes
+    const homeP = buildHomeDetail();
     resize();
     drawRamp();
     wire();
@@ -4377,7 +4802,7 @@ function frame(now) {
     renderYear(Y1); S.shownYear = Y1;
     const v = homeView();
     setView(v.target, viewFor(v.target, v.pos.distanceTo(v.target) * 1.6, 0.30, HOME_AZ + 0.55));
-    // back from the block page: index.html?glacier=<SGI id>&year=<year> opens that glacier in that year
+    // a link to one glacier: index.html?glacier=<SGI id>&year=<year> opens that glacier in that year
     const back = new URLSearchParams(location.search);
     const backG = back.get('glacier') && G.find((g) => g.p && g.p.sgi === back.get('glacier'));
     if (backG) {
@@ -4389,7 +4814,13 @@ function frame(now) {
     if (INTRO_WILL && !backG) startIntro(); else document.body.classList.remove('intro');
     requestAnimationFrame(frame);
     setLoad(1);
+    // ex204: the first frames compile the shaders and upload the big textures (about 0.8 s with the page frozen). Let
+    // them run under the loading screen, so "Start exploring" appears only when the page answers at once.
+    // The outlines through time (two 4096 px paintings) and the start close-up are also finished first.
+    await Promise.all([histP, homeP]);
+    for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
     $('loading').classList.add('done');
+    if (INTRO.howtoPending) { INTRO.howtoPending = false; showHowto(true); }
     try {
       const r = await fetch(DATA + 'climate.json');
       if (r.ok) {
@@ -4402,7 +4833,7 @@ function frame(now) {
       }
     } catch (e) { console.warn('climate series not loaded', e); }
     $('clim-box').hidden = !TSER();
-    window.__map = { meltVol, GLF, S, G, scene, focusGlacier, setMode, goHome, camera, controls, setYear, setPlaying, setDataMode,
+    window.__map = { A, buildDetail, meltVol, GLF, S, G, scene, focusGlacier, setMode, goHome, camera, controls, setYear, setPlaying, setDataMode,
       clearSelection, setPaused: (on) => { S.paused = on; if (!on) poke(); }, ready: true };
     if (EMBED) window.parent.postMessage({ type: 'map-ready' }, location.origin);
   } catch (err) {

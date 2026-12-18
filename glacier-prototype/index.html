@@ -6,7 +6,7 @@
   <title>The Unseen · Swiss glaciers 1915–2026</title>
   <meta name="description" content="A 3D atlas of the Swiss glaciers: how their ice thinned from 1915 to 2026, from swisstopo relief and GLAMOS data.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 fill=%22%232a2a2b%22/%3E%3Cpath d=%22M1 13 6 4l3 5 2-3 4 7z%22 fill=%22%23ff5a1f%22/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/map.css?v=ex102">
+  <link rel="stylesheet" href="css/map.css?v=ex210">
   <script type="importmap">
     { "imports": { "three": "./lib/three/three.module.min.js", "three/addons/": "./lib/three/" } }
   </script>
@@ -14,7 +14,7 @@
 <body class="clean">
   <script>
     // theme before anything is drawn: ?theme=block|white|points|dark|light, else the last choice, else block
-    // (block = the look of the glacier blocks, block.html; the one style of the project)
+    // (block = the one style of the project)
     (function () {
       var t = 'block';
       try { var q = new URLSearchParams(location.search); t = q.get('theme') || localStorage.getItem('mapTheme4') || 'block'; if (!q.has('embed')) localStorage.setItem('mapTheme4', t); } catch (e) {}   // the story's embedded map does not change the saved choice
@@ -98,16 +98,32 @@
     <div class="th" id="i-th"></div>
   </aside>
 
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <symbol id="icon-summer-temperature" viewBox="38 8 66 68" stroke="none">
+      <path d="M65 9h12v38a14.3 14.3 0 1 1-12 0Z"/>
+    </symbol>
+    <symbol id="icon-mass-balance" viewBox="38 111 70 70" stroke="none">
+      <rect x="49.5" y="118" width="13" height="20" rx="2.5"/>
+      <rect x="84" y="111.5" width="13" height="26.5" rx="2.5"/>
+      <rect x="39" y="142.5" width="68" height="12.5" rx="2.5"/>
+      <rect x="67" y="159" width="13" height="21" rx="2.5"/>
+    </symbol>
+    <symbol id="icon-ice-volume" viewBox="41 221 66 65" stroke="none">
+      <path d="M74 222.5 101.5 236.5 74 250.5 46.5 236.5Z M42.5 242.5 70.5 256.5 70.5 284 42.5 270Z M77.5 256.5 106 242.5 106 270 77.5 284Z"/>
+    </symbol>
+    <symbol id="icon-browse-glaciers" viewBox="36 315 75 75" fill="currentColor" stroke="none">
+      <path d="M36.5 380 59.5 325 74.5 358.5 87.5 339 110 380Z"/>
+    </symbol>
+  </svg>
+
   <!-- Explore the glaciers: button, glacier rail and detail panel, ported from Prototype_interface 2 -->
   <button class="gx-explore" id="gx-explore" type="button" disabled aria-controls="gx-rail" aria-expanded="false">
     <span>Explore the glaciers</span>
     <span class="gx-explore-icon" aria-hidden="true">
-      <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter">
-        <path d="M5 24 12 12h5L24 3l9 11h5l5 10M3 24h42M5 24l3 7h5l3 5h5l2 9 5-3 3-6h5l3-5h2l2-7"/>
-        <path d="m12 12 5 5-3 3M24 3l2 9-4 5 2 3m9-6-2 3 2 3"/>
-      </svg>
+      <svg viewBox="0 0 24 24"><use href="#icon-browse-glaciers" width="24" height="24"/></svg>
     </span>
   </button>
+  <div class="map-hint" id="map-hint" aria-hidden="true">Drag to move · Shift + drag to turn · double-click to zoom in</div>
   <nav class="gx-rail" id="gx-rail" aria-label="Browse glaciers" inert>
     <div class="gx-tools">
       <div class="gx-search-row">
@@ -125,7 +141,7 @@
         <summary id="gx-canton-summary">All cantons</summary>
         <div class="gx-canton-options" id="gx-canton-options" role="group" aria-label="Filter by canton"></div>
       </details>
-      <span class="gx-loss-key" title="Lost more than 75% of its earliest mapped area">&gt;75% loss</span>
+      <button id="gx-loss-filter" class="gx-loss-key" type="button" aria-pressed="false" aria-controls="gx-scroll" title="Filter glaciers that lost more than 75% of their earliest mapped area">&gt;75% loss</button>
     </div>
     <p class="gx-empty" id="gx-empty" role="status" hidden>No matching glaciers</p>
     <div class="gx-scroll" id="gx-scroll"></div>
@@ -133,16 +149,20 @@
   </nav>
   <aside class="gx-detail" id="gx-detail" aria-labelledby="gx-name" inert>
     <button class="gx-close" id="gx-close" type="button" aria-label="Back to glacier list">×</button>
-    <h2 id="gx-name"></h2>
-    <p class="gx-location" id="gx-location" hidden title="Cantons intersecting the SGI 2023 outline · swisstopo">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
-      <span id="gx-cantons"></span>
-    </p>
-    <div id="gx-facts"></div>
-    <div id="gx-water"></div>
-    <div class="gx-nav">
-      <button class="gx-action" id="gx-prev" type="button">← Previous glacier</button>
-      <button class="gx-action" id="gx-next" type="button">Next glacier →</button>
+    <header class="gx-detail-heading">
+      <h2 id="gx-name"></h2>
+      <p class="gx-location" id="gx-location" hidden title="Cantons intersecting the SGI 2023 outline · swisstopo">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+        <span id="gx-cantons"></span>
+      </p>
+    </header>
+    <div class="gx-detail-scroll">
+      <div id="gx-facts"></div>
+      <div id="gx-water"></div>
+      <div class="gx-nav">
+        <button class="gx-action" id="gx-prev" type="button">← Previous glacier</button>
+        <button class="gx-action" id="gx-next" type="button">Next glacier →</button>
+      </div>
     </div>
   </aside>
 
@@ -170,9 +190,16 @@
   <section class="dock" id="dock" aria-label="Timeline">
     <div class="dock-l">
       <div class="dock-play">
-        <button id="play" class="play" aria-label="Play">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path id="play-icon" d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>
-        </button>
+        <div class="dock-controls">
+          <button id="play" class="play" aria-label="Play">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path id="play-icon" d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>
+          </button>
+          <div class="tl-show" id="tl-show" role="group" aria-label="Charts shown">
+            <button type="button" data-s="vol" aria-pressed="true" title="01 Ice volume" aria-label="Ice volume"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-ice-volume" width="24" height="24"/></svg></button>
+            <button type="button" data-s="mb" aria-pressed="true" title="02 Mass balance" aria-label="Mass balance"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-mass-balance" width="24" height="24"/></svg></button>
+            <button type="button" data-s="temp" aria-pressed="true" title="03 Summer temperature" aria-label="Summer temperature"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-summer-temperature" width="24" height="24"/></svg></button>
+          </div>
+        </div>
         <output id="year-out" class="year">2026</output>
       </div>
       <div class="cmp-box">
@@ -198,11 +225,6 @@
         <button type="button" role="tab" data-v="temp" aria-selected="false">Summer temperature</button>
         <span class="tl-val" id="tl-val"></span>
       </div>
-      <div class="tl-show" id="tl-show" role="group" aria-label="Charts shown">
-        <button type="button" data-s="vol" aria-pressed="true" title="01 Ice volume" aria-label="Ice volume"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18 10 6l3 5 3-3 5 10z"/></svg></button>
-        <button type="button" data-s="mb" aria-pressed="true" title="02 Mass balance" aria-label="Mass balance"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M7 9V5m5 10v4m5-10V3"/></svg></button>
-        <button type="button" data-s="temp" aria-pressed="true" title="03 Summer temperature" aria-label="Summer temperature"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a2 2 0 0 1 4 0v10a4 4 0 1 1-4 0zM12 7v9"/></svg></button>
-      </div>
       <svg id="tl-chart" preserveAspectRatio="none"></svg>
       <input id="year" type="range" min="1915" max="2026" step="1" value="2026" aria-label="Year">
       <div class="tl-tip" id="tl-tip" hidden></div>
@@ -225,7 +247,6 @@
   <!-- EDITORIAL look (block theme, the default): identity + headline loss (top left), figures + controls (top right) -->
   <div class="ed-rules" aria-hidden="true"><i class="r1"></i><i class="r2"></i></div>
   <header class="bk-head ed-head" id="bk-head" hidden>
-    <p class="ed-meta"><svg class="ch-flag" viewBox="0 0 32 32" aria-label="Switzerland" role="img"><rect width="32" height="32" fill="#da291c"/><rect x="13" y="6" width="6" height="20" fill="#fff"/><rect x="6" y="13" width="20" height="6" fill="#fff"/></svg>Swiss glaciers</p>
     <p class="ed-id"><svg class="ed-mark" viewBox="0 0 120 160" aria-hidden="true"><circle cx="93" cy="20" r="13" fill="currentColor"/><path d="M17 130 C 24 102, 35 70, 52 52 C 62 42, 73 49, 77 64 C 83 86, 84 110, 84 145" fill="none" stroke="currentColor" stroke-width="23" stroke-linecap="round" stroke-linejoin="round"/></svg>The Unseen</p>
     <p class="ed-big" id="ed-pct">–</p>
     <p class="ed-lede" id="ed-lede">of Switzerland’s glacier ice lost since 1915.</p>
@@ -241,6 +262,8 @@
       <button type="button" id="ed-water" aria-expanded="false" hidden>What it means</button>
       <button type="button" id="ed-labels" aria-pressed="false">Places</button>
       <button type="button" id="ed-howto" class="ed-howto">How it works</button>
+      <span class="ed-nav" id="ed-nav"><button type="button" id="ed-nav-b" class="ed-howto" aria-expanded="false" aria-controls="ed-nav-p">Map controls</button>
+        <span class="ed-nav-p" id="ed-nav-p" role="tooltip"><span>Drag</span><b>Move the map</b><span>Shift + drag</span><b>Turn it around</b><span>Scroll</span><b>Zoom</b><span>Double-click</span><b>Zoom in</b><span>Click a glacier</span><b>Open its card</b></span></span>
       <button type="button" id="ed-info" class="ed-i" aria-expanded="false" aria-label="About the data and methods">i</button>
     </nav>
     <!-- finding a glacier: search all 1291 named SGI 2023 glaciers, plus a one-line hint on how to explore -->
@@ -271,14 +294,13 @@
     <h2>Where the ice was</h2>
     <p>The glacier extent on the map is real: the outlines of the Swiss Glacier Inventories 1850 (Maisch et al. 2000), 1931 (Mannerfelt et al. 2022), 1973 (Müller et al. 1976), 2010 (Fischer et al. 2014), 2016 (Linsbauer et al. 2021) and 2023, GLAMOS, CC BY 4.0. Between two inventories the map <b>crossfades their real outlines</b> by the year (named under the year), so the retreat plays smoothly; no outline is invented. White beyond today’s outline: the ice of that time. Orange on the rock: area that was ice at the comparison year and is bare now. A thin dark line: the outline of the year. Ice thickness (deeper blue = thicker) is GLAMOS radar where measured and the model elsewhere; past thickness was not measured.</p>
     <h2>Charts</h2>
-    <p>Ice volume and annual mass balance: GLAMOS Swisswide. Summer temperature: MeteoSwiss Swiss-mean June–August anomaly vs 1961–1990 (CHTM 1.4).</p>
+    <p>Ice volume and annual mass balance: GLAMOS Swisswide. Summer temperature: MeteoSwiss Swiss area-mean temperature for June–August (CHTM 1.4).</p>
     <h2>Water</h2>
     <p>Ice lost × 0.9 (ice density ≈ 900 kg/m³) gives the volume of meltwater; one year of Switzerland’s public water supply is 0.931 km³ (SVGW 2022). This compares volumes; it is not water that could be used for drinking.</p>
     <h2>Glacier photo</h2>
     <p>The triangle of a selected glacier shows the swisstopo SWISSIMAGE aerial photo (flights 2023–2025, greyscale) where one is in the project: around Aletsch, Gorner, Fiescher, Unteraar and Rhone. The ice-blue triangle is the share of ice left (area-true); the dim outer part is the ice lost.</p>
     <h2>Explore</h2>
-    <p>Drag to rotate, scroll to zoom, click a glacier, drag along the chart to change the year, R = back to the overview. Five glaciers as blocks:
-      <a href="block.html?g=aletsch">Aletsch</a>, <a href="block.html?g=gorner">Gorner</a>, <a href="block.html?g=fiescher">Fiescher</a>, <a href="block.html?g=unteraar">Unteraar</a>, <a href="block.html?g=rhone">Rhone</a>.</p>
+    <p>Drag to rotate, scroll to zoom, click a glacier, drag along the chart to change the year, R = back to the overview.</p>
   </aside>
 
   <footer class="foot">
@@ -296,7 +318,7 @@
   <div class="panel" id="climate" hidden>
     <button class="x" aria-label="Close">×</button>
     <h3>Climate</h3>
-    <p>The stripes above the mass balance are the MeteoSwiss area-mean summer temperature of Switzerland (June–August), as the anomaly against the 1961–1990 mean: blue cooler, orange and red warmer. <b>Climate</b> in the timeline tints the map with the same colour for the selected year. It is one value for the whole country, not local temperatures.</p>
+    <p>The timeline stripes show Switzerland’s average June–August temperature from MeteoSwiss. Blue marks the coolest summer in the timeline and red marks the hottest. Each year has one national average. <b>Climate</b> map mode uses the difference from the 1961–1990 mean.</p>
     <p>A global series is not in the project, so no global row is shown.</p>
   </div>
 
@@ -311,7 +333,7 @@
       <li><span class="tag tag-meas">GLAMOS</span> <b>Volume, area, mass balance</b> GLAMOS Swisswide glacier mass balance, release 2026 (national and 10 catchments, 1915–2026): field observations extrapolated by GLAMOS to all glaciers.</li>
       <li><span class="tag tag-model">model</span> <b>Ice through time</b> There are no yearly thickness maps. The 2023 reference thickness uses the GLAMOS measurements (brought to 2023 with the catchment volume change since the survey year) and, elsewhere, a volume–area estimate (V = 0.034·A<sup>1.375</sup>) with a dome shape, scaled so the total equals the GLAMOS 2023 volume (47.6 km³). For each year the thickness is multiplied by that catchment's volume ratio V(year) / V(2023). Outlines stay at 2023. The blue colour shows the thickness of this model (deeper blue = thicker), with fine lines every 50 m of thickness; the glacier volumes next to the names come from it too. The pale glass shell is the modelled ice surface of 1915 (or of the comparison year): it shows lost volume, not a former outline, because no older outlines are in the project. It shows the national and regional trend, not the history of an individual glacier.</li>
       <li><b>Water</b> ice → water ×0.9; Swiss public water supply 0.931 km³/year (SVGW 2022).</li>
-      <li><b>Temperature</b> MeteoSwiss, area-mean temperatures of Switzerland (CHTM 1.4, doi:10.18751/Climate/Timeseries/CHTM/1.4): column <code>jja</code> (June–August) for 1915–2026, as the anomaly against the 1961–1990 mean (12.1 °C). Prepared by <code>tools/prepare_climate.py</code>; the original file is unchanged. The Climate tint is this one national value per year, not a map of local temperatures.</li>
+      <li><b>Temperature</b> MeteoSwiss, area-mean temperatures of Switzerland (CHTM 1.4, doi:10.18751/Climate/Timeseries/CHTM/1.4): column <code>jja</code> (June–August) for 1915–2026. The timeline shows the national summer mean in °C. Climate map mode uses the anomaly against the 1961–1990 mean (12.1 °C). Prepared by <code>tools/prepare_climate.py</code>; the original file is unchanged. The Climate tint is this one national value per year, not a map of local temperatures.</li>
       <li>Everything is in CH1903+ / LV95 (EPSG:2056). Coordinate marks: WGS84 graticule converted with the swisstopo approximate formulas. Converted by <code>tools/prepare_data.py</code> and <code>tools/prepare_terrain_ext.py</code>; original files are unchanged.</li>
     </ul>
   </div>
@@ -346,12 +368,13 @@
       <li><i class="ht-sq ht-lost" aria-hidden="true"></i><b>Ice lost</b><span>Glacier retreat since 1915</span></li>
       <li><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5v9l8-4.5z" fill="currentColor"/></svg><b>Timeline</b><span>Drag or play to explore time</span></li>
       <li><svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="3" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6 .5v2.5M6 9v2.5M.5 6H3M9 6h2.5" stroke="currentColor" stroke-width="1.3"/></svg><b>Map</b><span>Zoom in and select a glacier</span></li>
+      <li><svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="2" cy="8.6" r="1.2" fill="currentColor"/><circle cx="5.3" cy="8" r="1.8" fill="currentColor"/><circle cx="9.4" cy="6.9" r="2.6" fill="currentColor"/></svg><b>Glacier dots</b><span>Location · bigger dot, bigger glacier</span></li>
     </ul>
     <button type="button" class="ht-go" id="howto-go">Start exploring <span aria-hidden="true">→</span></button>
   </div>
   <div class="hc-tag" id="hc-tag" aria-hidden="true" hidden><span id="hc-tag-t">Grosser Aletschgletscher</span></div>
   <div class="hc-tag gl-tag" id="gl-tag" aria-hidden="true" hidden><span id="gl-tag-t"></span></div>
-  <p class="hero-scroll" id="hero-scroll" hidden>Scroll to the map <span aria-hidden="true">↓</span></p>
+  <p class="hero-scroll" id="hero-scroll" hidden>Scroll<svg class="hs-arrow" viewBox="0 0 10 16" aria-hidden="true"><path d="M5 1v13M1 10l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></p>
   <div class="loading" id="loading">
     <p class="ld-id"><svg class="ld-mark" viewBox="0 0 120 160" aria-hidden="true"><circle cx="93" cy="20" r="13" fill="currentColor"/><path d="M17 130 C 24 102, 35 70, 52 52 C 62 42, 73 49, 77 64 C 83 86, 84 110, 84 145" fill="none" stroke="currentColor" stroke-width="23" stroke-linecap="round" stroke-linejoin="round"/></svg>The Unseen</p>
     <div class="ld-track" aria-hidden="true"><span class="bar"><i id="load-bar"></i></span><b class="ld-knob" id="load-knob"><em id="load-year">1915</em></b></div>
@@ -359,6 +382,6 @@
     <span id="load-txt" role="status">Loading relief…</span>
   </div>
 
-  <script type="module" src="js/realmap.js?v=ex102"></script>
+  <script type="module" src="js/realmap.js?v=ex210"></script>
 </body>
 </html>

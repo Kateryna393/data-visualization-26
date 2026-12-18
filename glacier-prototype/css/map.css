@@ -6,7 +6,7 @@
   --ink-3: rgba(17, 20, 22, .62);
   --rule: rgba(17, 20, 22, .20);
   --ice: #3f78a6;
-  --loss: #25b8d9;
+  --loss: #ee6a3a;
   --font: "Helvetica Neue", Inter, Helvetica, Arial, sans-serif;
   --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
   --g: clamp(16px, 2.6vw, 40px);
@@ -59,7 +59,7 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .keys { list-style: none; margin: 0; padding: 0; }
 .keys li { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--ink-2); padding: 5px 0; }
 .keys i { flex: 0 0 18px; height: 18px; border-radius: 2px; }
-.k-rock { background: linear-gradient(135deg, #fbfbf9, #c9ccd0 60%, #7a828c); }
+
 .k-ice { background: linear-gradient(135deg, #a9dcf5, #67bceb 50%, #1a5a9c); }
 .k-lost { background: rgba(250,250,250,.35); box-shadow: inset 0 0 0 1px rgba(255,255,255,.95), 0 0 0 1px rgba(17,20,22,.18); }
 .ramp { margin: 0; }
@@ -111,7 +111,7 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .cov-k { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--ink-3); }
 .note { font-size: 11px; color: var(--ink-3); margin: 10px 0 0; line-height: 1.5; }
 .note.none { border-left: 1px solid var(--ice); padding-left: 10px; }
-.badge { display: inline-block; margin: 10px 0 0; font: 9.5px/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: #0e7f99; box-shadow: inset 0 0 0 1px rgba(37,184,217,.5); padding: 2px 6px; }
+.badge { display: inline-block; margin: 10px 0 0; font: 9.5px/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: #bf4a1f; box-shadow: inset 0 0 0 1px rgba(238,106,58,.5); padding: 2px 6px; }
 
 /* ---------- right: key figures ---------- */
 .stats { position: fixed; right: var(--g); top: 112px; width: 220px; }
@@ -142,11 +142,12 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .play:hover { transform: scale(1.06); background: #26303a; }
 .play:active { transform: scale(.97); }
 .play svg { width: 14px; height: 14px; }
+body.block #play svg { width: 18px; height: 18px; }
 .year { font-size: 50px; font-weight: 200; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .cmp-box { display: flex; align-items: center; gap: 8px; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; }
 .cmp-box button { color: var(--ink-3); padding: 2px 0; border-bottom: 1px solid transparent; }
 .cmp-box button:hover { color: var(--ink); }
-.cmp-box button.on { color: #0e7f99; border-bottom-color: var(--loss); }
+.cmp-box button.on { color: #bf4a1f; border-bottom-color: var(--loss); }
 .cmp-box input { width: 52px; padding: 2px 0; background: transparent; border: 0; border-bottom: 1px solid var(--rule); font-size: 12px; font-variant-numeric: tabular-nums; -moz-appearance: textfield; }
 .cmp-box input:disabled { color: var(--ink-3); }
 .cmp-box input::-webkit-inner-spin-button { opacity: .4; }
@@ -226,7 +227,7 @@ body.dark .tl-t { stroke: rgba(27,31,36,.92); }
   .brand { font-size: 11px; letter-spacing: .3em; }
   .legend { top: 98px; width: 190px; }
   .sub, .ramp-ax, .hint, .ctl .seg:first-child { display: none; }
-  .kicker { font-size: 11px; }
+  
   .stats { top: 150px; right: var(--g); width: 120px; text-align: right; }
   .legend { width: 170px; }
   .tag, .keys li:nth-child(1) { display: none; }
@@ -350,7 +351,6 @@ body.embed #leg-points { display: none !important; }
 .pc-toggle:hover, .pc-toggle.on { color: var(--ink); }
 .pc-toggle.on .pc-dot { opacity: 1; }
 .pc-sub { margin: 2px 0 10px 15px; font: 9.5px/1.4 var(--mono); color: var(--ink-3); }
-
 
 /* ======================================================================================
    POINTS · WINDOWS & TYPE  - smoked glass and quiet editorial type
@@ -479,18 +479,10 @@ body.block .loading { background: #000 !important; color: var(--ink-3); font: 40
 
 /* title + series, top left */
 body.block .bk-head { position: fixed; left: 44px; top: 38px; max-width: 380px; z-index: 6; pointer-events: none; }
-body.block .bk-kicker, body.block .bk-k { margin: 0; font: 400 10.5px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
-body.block .bk-title { margin: 12px 0 10px; font: 300 46px/1 var(--sans); letter-spacing: -.02em; color: var(--ink); }
-body.block .bk-sub { margin: 0; font: 400 12.5px/1.5 var(--sans); color: var(--ink-2); }
-body.block .bk-series { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 4px 16px; pointer-events: auto; }
-body.block .bk-series a { color: var(--ink-2); text-decoration: none; font: 400 11px var(--mono); letter-spacing: .04em; padding-bottom: 2px; border-bottom: 1px solid var(--rule); }
-body.block .bk-series a i { font-style: normal; margin-right: 5px; color: var(--ink-3); }
-body.block .bk-series a:hover { color: var(--ink); border-color: var(--ink); }
 
 /* Swiss ice of the year, top right */
 body.block .bk-read { position: fixed; right: 44px; top: 38px; text-align: right; z-index: 6; pointer-events: none; }
-body.block .bk-big { margin: 10px 0 6px; font: 300 46px/1 var(--sans); letter-spacing: -.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
-body.block .bk-big small { margin-left: 6px; font-size: 14px; color: var(--ink-3); letter-spacing: 0; }
+
 body.block .bk-line { margin: 0; font: 400 12.5px/1.5 var(--sans); color: var(--ink-2); }
 body.block .bk-line b { color: var(--ink); font-weight: 500; }
 
@@ -511,15 +503,15 @@ body.block .foot { color: var(--ink-3); font: 400 9.5px var(--sans); }
 /* vertical year scale and glacier card: black, square, hairline */
 body.block #v-timeline { background: rgba(0,0,0,.7) !important; border: 1px solid var(--glass-line) !important; border-radius: 0 !important; box-shadow: none !important; font-family: var(--mono) !important; }
 body.block #tri-card { border-radius: 0 !important; box-shadow: none !important; border-color: var(--glass-line) !important; font-family: var(--mono) !important; }
-body.block #tri-card .tri-block { color: var(--ink) !important; }
+
 body.block .tip { background: #000; color: var(--ink); border: 1px solid var(--glass-line); border-radius: 0; font-family: var(--mono); }
 
 @media (max-width: 900px) {
   body.block .bk-head { left: 20px; top: 20px; right: 20px; max-width: none; }
-  body.block .bk-title { font-size: 32px; }
-  body.block .bk-sub br { display: none; }
+  
+  
   body.block .bk-read { right: 20px; top: auto; bottom: 300px; }
-  body.block .bk-big { font-size: 30px; }
+  
 }
 
 /* geography labels (block look): towns and the large lakes, swisstopo swissTLMRegio 2026 */
@@ -548,13 +540,9 @@ body.block {
   background: #0a0a0a;
 }
 body.block ::selection { background: var(--acc); color: #000; }
-body.block .bk-kicker::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 9px 1px 0; background: var(--acc); }
-body.block .bk-title { font-weight: 200; }
-body.block .bk-series a { border-bottom-color: transparent; }
-body.block .bk-series a:hover { color: var(--ink); border-color: var(--acc); }
-body.block .bk-series a:hover i { color: var(--acc); }
+
 body.block .bk-line b { color: var(--acc); font-weight: 400; }
-body.block .bk-big, body.block .year { font-weight: 200 !important; }
+body.block .year { font-weight: 200 !important; }
 body.block .play { border-color: var(--rule) !important; }
 body.block .play:hover { background: var(--acc) !important; border-color: var(--acc) !important; color: #000 !important; }
 body.block #cmp[aria-pressed="true"] { color: var(--acc) !important; }
@@ -664,14 +652,13 @@ body.block.ed-open #tri-card.ed-gl { display: none !important; }
 .gl-rem { margin: 0 0 6px; color: var(--ink-2); }
 .gl-rem b { color: var(--ice); font-weight: 500; }
 .gl-note { margin: 0 0 12px; font-size: 12px; line-height: 1.4; color: var(--ink-3); }
-.ed-gl .tri-block { color: var(--ink); font-size: 13px; text-decoration: none; border-bottom: 1px solid var(--ink-3); }
-.ed-gl .tri-block:hover { border-bottom-color: var(--ink); }
 
 /* bottom: play + year, then ONE chart that is also the timeline */
 body.block .dock { left: 44px; right: 44px; bottom: 34px; grid-template-columns: 170px 1fr; gap: 36px; padding: 0 !important; animation: none; }
 body.block .dock-l { border-right: 0 !important; gap: 12px; padding-bottom: 18px; }
 body.block .year { font: 500 52px/1 var(--ed-font) !important; letter-spacing: -.03em; color: var(--ink) !important; }
-body.block .play { width: 40px; height: 40px; border: 1px solid var(--ink-3) !important; background: transparent !important; color: var(--ink) !important; }
+body.block { --map-control-size: 40px; }
+body.block .play { width: var(--map-control-size); height: var(--map-control-size); border: 1px solid var(--ink-3) !important; background: transparent !important; color: var(--ink) !important; }
 body.block .play:hover { background: var(--ink) !important; color: #17191c !important; border-color: var(--ink) !important; transform: none; }
 body.block .cmp-box, body.block .clim-box, body.block .cmp-box button, body.block .clim-box button { font: 400 13px var(--ed-font) !important; letter-spacing: 0 !important; text-transform: none !important; color: var(--ink-3) !important; }
 body.block .cmp-box button[aria-pressed="true"], body.block .clim-box button[aria-pressed="true"] { color: var(--ink) !important; border-bottom-color: var(--ink) !important; }
@@ -882,7 +869,7 @@ body.block .year { font-weight: 400 !important; font-size: 38px !important; lett
   body.block .year { font-size: 26px !important; }
   .gl-pct { font-size: 36px !important; }
 }
-.ed-gl .tri-block, .ed-panel a { font-size: 11px !important; letter-spacing: .08em; text-transform: uppercase; }
+.ed-panel a { font-size: 11px !important; letter-spacing: .08em; text-transform: uppercase; }
 .ed-panel p a { font-size: inherit !important; text-transform: none; letter-spacing: 0; }
 /* type: Space Mono (SIL OFL) as the one family; Roboto Mono / SF Mono only as fallbacks while it is not available */
 body.block { --mono-f: "Space Mono", "Roboto Mono", "SF Mono", ui-monospace, Menlo, monospace; }
@@ -957,12 +944,11 @@ body.block .ed-rules { display: none !important; }
 .gl-note, .ed-pnote { border: 0 !important; padding: 0 !important; }
 .gl-note::after, .ed-pnote::after { display: none !important; }
 .gl-note { margin: 12px 0 16px auto !important; color: var(--ink-3) !important; }
-.tl-switch button, .tl-switch button[aria-selected="true"], body.block .cmp-box input,
-.ed-gl .tri-block, .ed-panel a, body.block .bk-series a { border: 0 !important; box-shadow: none !important; text-decoration: none !important; }
+.tl-switch button, .tl-switch button[aria-selected="true"], body.block .cmp-box input, .ed-panel a { border: 0 !important; box-shadow: none !important; text-decoration: none !important; }
 .tl-switch button[aria-selected="true"] { color: var(--ink) !important; }
 .tl-switch button:not([aria-selected="true"]) { color: var(--ink-3) !important; }
 body.block #tl-cur, body.block #tl-cmp { display: none; }
-body.block .tl-ax-d { fill: #17191c !important; }
+
 body.block .dock-l { border-right: 0 !important; }
 body.block .play { border: 0 !important; background: rgba(242,241,237,.1) !important; }
 body.block .play:hover { background: var(--ink) !important; }
@@ -1009,8 +995,7 @@ body.block { --dock-h: 236px; }
 @media (max-height: 860px) { body.block { --dock-h: 228px; } }
 @media (max-width: 900px) { body.block { --dock-h: 290px; } }
 body.block .tl-row { font: 400 10px var(--mono-f) !important; letter-spacing: .1em; text-transform: uppercase; fill: rgba(242,241,237,.55); }
-body.block .tl-rv { font: 700 11px var(--mono-f) !important; letter-spacing: .04em; fill: #f2f1ed; }
-body.block .tl-rv .tl-rk { font-weight: 400; fill: rgba(242,241,237,.5); text-transform: uppercase; font-size: 9.5px; letter-spacing: .08em; }
+
 body.block #tl-cmp, body.block #tl-cur { display: none; }
 body.block .dock { bottom: 40px !important; }
 body.block { --dock-h: 250px; }
@@ -1096,10 +1081,9 @@ body.block .play { background: rgba(27,30,33,.06) !important; color: var(--ink) 
 body.block .play:hover { background: var(--ink) !important; color: #f2f3f4 !important; }
 body.block .ed-ctl .ed-i[aria-expanded="true"] { background: var(--ink); color: #f2f3f4; }
 body.block #tl-dot { stroke: #dadbdd; }
-body.block .tl-ax-d { fill: #dadbdd !important; }
+
 body.block .tl-row { fill: rgba(27,30,33,.55); }
-body.block .tl-rv { fill: var(--ink); }
-body.block .tl-rv .tl-rk { fill: rgba(27,30,33,.5); }
+
 body.block .ed-rules i { background: rgba(27,30,33,.16); }
 body.block .ed-rules i::before, body.block .ed-rules i::after { background: rgba(27,30,33,.45); }
 body.block .gl-note, body.block .ed-pnote { border-color: rgba(27,30,33,.40); }
@@ -1132,7 +1116,6 @@ body.block .ed-ctl .ed-i[aria-expanded="true"] { background: #e5e4e2; color: #0a
 body.block .ed-fig { background: rgba(229,228,226,.72); }
 body.block .ed-fig, body.block .ed-lede, body.block .ed-big { text-shadow: 0 0 12px rgba(229,228,226,.95), 0 0 4px rgba(229,228,226,.9), 0 0 2px rgba(229,228,226,.9) !important; }
 body.block #tl-dot { stroke: #e5e4e2; }
-body.block .tl-ax-d { fill: #e5e4e2 !important; }
 
 /* OBSIDIAN CHROME, turned over (December 2026): light Alabaster Grey at the top, near Onyx at the bottom.
    The header on the light top takes the dark ink; the figures and the chart on the dark lower band take the
@@ -1164,10 +1147,9 @@ body.block .ed-ctl .ed-i[aria-expanded="true"] { background: #0a0a0a; color: #e5
 body.block .ed-fig { background: rgba(10,10,10,.55); }
 body.block .ed-fig, body.block .ed-lede, body.block .ed-big { text-shadow: 0 0 12px rgba(10,10,10,.9), 0 0 4px rgba(10,10,10,.8) !important; }
 body.block #tl-dot { stroke: #0a0a0a; }
-body.block .tl-ax-d { fill: #0a0a0a !important; }
+
 body.block .tl-row { fill: rgba(229,228,226,.58); }
-body.block .tl-rv { fill: #e5e4e2; }
-body.block .tl-rv .tl-rk { fill: rgba(229,228,226,.52); }
+
 body.block .tl-tip { background: #e5e4e2 !important; color: #0a0a0a !important; }
 body.block .play { background: rgba(229,228,226,.10) !important; color: var(--ink) !important; }
 body.block .play:hover { background: #e5e4e2 !important; color: #0a0a0a !important; }
@@ -1190,8 +1172,7 @@ body.block.has-sel .ed-ctl, body.block.has-sel .ed-ctl button, body.block.has-se
   body.block .ed-lede, body.block .ed-lede * { color: #0a0a0a !important; text-shadow: 0 0 10px rgba(229,228,226,.8), 0 0 3px rgba(229,228,226,.8) !important; }
   body.block .ed-lede .ed-rate { color: rgba(10,10,10,.62) !important; }
 }
-/* a small Swiss flag before the title (square, flag proportions: arms 6/32 wide, cross 20/32 across) */
-.ed-id .ch-flag { display: inline-block; width: 13px; height: 13px; margin: 0 10px 0 0; vertical-align: -1px; }
+
 /* the real outline on the map (SGI inventory) and the lost area, under the year */
 .hist-note { margin: 6px 0 0; font: 400 10px/1.5 var(--mono-f, monospace); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .hist-note i { display: inline-block; width: 10px; height: 10px; }
@@ -1207,7 +1188,7 @@ body.block .ed-n.ed-loss { color: #e8739a !important; }
 /* STRUCTURED LEGENDS (December 2026)
    map key: a small heading, then one row per colour: swatch | name | source (dim) */
 .map-key { margin: 4px 0 0; font: 400 10px/1.35 var(--mono-f, monospace); letter-spacing: .08em; text-transform: uppercase; }
-.map-key .mk-h { margin: 0 0 6px; color: var(--ink-3); font-size: 9px; letter-spacing: .14em; padding-bottom: 4px; border-bottom: 1px solid var(--rule); }
+
 .map-key ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
 .map-key li { display: grid; grid-template-columns: 10px auto 1fr; align-items: center; column-gap: 8px; }
 .map-key li[hidden] { display: none; }
@@ -1217,9 +1198,7 @@ body.block .ed-n.ed-loss { color: #e8739a !important; }
 .map-key .hn-now { background: linear-gradient(90deg, #eef2f7 0 45%, #74add1 100%); }
 .map-key .hn-ice { background: #f4f6f9; box-shadow: inset 0 0 0 1px rgba(30,38,46,.9); }
 .map-key .hn-lost { background: #e8739a; }
-/* chart rows: unit and key in a lighter, smaller ink after the name */
-body.block .tl-row .tl-u { fill-opacity: .7; text-transform: none; letter-spacing: .04em; }
-body.block .tl-row .tl-kk { fill: rgba(229,228,226,.62); font-size: 9px; letter-spacing: .06em; }
+
 /* figures: no numbers (01-03 belong to the charts); the label alone under each figure */
 body.block .ed-read .ed-fig .ed-k::before { content: none !important; }
 /* map key: the source goes on its own line under the name, so nothing is cut in the narrow column */
@@ -1347,20 +1326,12 @@ body.block .dock-play { transition: opacity .9s ease; }
 .howto[hidden] { display: none; }
 @keyframes ht-in { from { opacity: 0; transform: translate(-50%, calc(-50% + 10px)); } to { opacity: 1; transform: translate(-50%, -50%); } }
 .howto p, .howto h2, .howto ul { margin: 0; }
-.ht-k, .ht-sub { color: rgba(229,228,226,.5); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; }
+
 .ht-h { margin-top: 6px !important; font: 400 17px/1.25 var(--mono-f, monospace); letter-spacing: .02em; }
 .ht-lede { margin-top: 8px !important; color: rgba(229,228,226,.78); }
-.ht-sub { margin-top: 16px !important; padding-bottom: 6px; border-bottom: 1px solid rgba(229,228,226,.14); }
+
 .howto ul { list-style: none; padding: 0; display: grid; gap: 7px; margin-top: 8px !important; }
-.ht-keys li { display: grid; grid-template-columns: 12px 1fr; gap: 10px; align-items: start; }
-.ht-keys i { width: 12px; height: 12px; margin-top: 2px; display: block; }
-.ht-keys em { display: block; font-style: normal; color: rgba(229,228,226,.5); font-size: 9.5px; }
-.hk-now { background: linear-gradient(90deg, #eef2f7 0 45%, #74add1 100%); }
-.hk-past { background: #f4f6f9; box-shadow: inset 0 0 0 1px rgba(30,38,46,.9); }
-.hk-lost { background: #e8739a; }
-.ht-steps li { display: grid; grid-template-columns: 104px 1fr; gap: 10px; }
-.ht-steps b { font-weight: 400; text-transform: uppercase; letter-spacing: .1em; font-size: 9.5px; }
-.ht-steps span { color: rgba(229,228,226,.72); }
+
 .ht-go { margin-top: 18px; width: 100%; display: flex; justify-content: space-between; padding: 10px 12px; background: #e5e4e2; color: #0a0a0a;
   border: 0; font: 400 10.5px/1 var(--mono-f, monospace); letter-spacing: .12em; text-transform: uppercase; cursor: pointer; }
 .ht-go:hover { background: #fff; }
@@ -1369,7 +1340,7 @@ body.block .dock-play { transition: opacity .9s ease; }
 .hc-help:hover { color: #e5e4e2; }
 body.block .ed-ctl .ed-howto { font: 400 10px/1 var(--mono-f) !important; letter-spacing: .1em !important; text-transform: uppercase; color: rgba(229,228,226,.55) !important; margin-right: 18px; }
 body.block .ed-ctl .ed-howto:hover { color: #e5e4e2 !important; }
-@media (max-width: 900px) { .howto { padding: 16px 16px 14px; } .ht-steps li { grid-template-columns: 92px 1fr; } .hero-card .hc-help { grid-column: 1 / -1; } }
+@media (max-width: 900px) { .howto { padding: 16px 16px 14px; }  .hero-card .hc-help { grid-column: 1 / -1; } }
 @media (prefers-reduced-motion: reduce) { .howto { animation: none; } }
 /* while the pop-up is open the hero card and scroll hint step back */
 body.howto-open .hero-card, body.howto-open .hero-scroll { opacity: 0; pointer-events: none; }
@@ -1378,7 +1349,7 @@ body.howto-open .hero-card, body.howto-open .hero-scroll { opacity: 0; pointer-e
 /* LOGO (December 2026): the mark from story.html (sun + one stroke) beside "The Unseen", in the title's ink;
    the Swiss flag moves to the credits line under it */
 .ed-id .ed-mark { display: inline-block; width: 13px; height: 17px; margin: 0 11px 0 0; vertical-align: -3px; }
-body.block .ed-meta .ch-flag { display: inline-block; width: 9px; height: 9px; margin: 0 8px 0 0; vertical-align: -1px; }
+
 .ed-id .ed-mark { width: 15px; height: 20px; vertical-align: -4px; }
 
 /* SLATE BOTTOM (December 2026): the lower band is a dark blue slate #1D2329 instead of near-black #0A0A0A
@@ -1531,17 +1502,17 @@ body.block .lbl::after { width: 4px !important; height: 4px !important; left: -2
 /* ===== KEY SWATCHES MATCH THE MAP =====
    Lost ice is already the map's pink (#e8739a = the shader's 0.910, 0.451, 0.604) in the map key and the how-to.
    'Ice today' now matches the map too: white close up -> the ice blue of the overview (#5494cc = 0.330, 0.580, 0.800). */
-body.block .map-key .hn-now:not(#_), body.block .hk-now:not(#_) { background: linear-gradient(90deg, #eef2f7 0 35%, #5494cc 100%) !important; }
-body.block .map-key .hn-lost:not(#_), body.block .hk-lost:not(#_) { background: #e8739a !important; }
+body.block .map-key .hn-now:not(#_) { background: linear-gradient(90deg, #eef2f7 0 35%, #5494cc 100%) !important; }
+body.block .map-key .hn-lost:not(#_) { background: #e8739a !important; }
 
 /* ===== MELT IN ORANGE (December 2026) =====
-   Ice loss is Iceberg Cyan #25B8D9 everywhere in the block look: the map's lost area #25b8d9 (shader 0.145, 0.722, 0.851),
-   the key swatches the same, chart fills / bars / triangle #25b8d9 (ACC in realmap.js), loss figures on dark #5ccfe8
+   Ice loss is Iceberg Cyan #ee6a3a everywhere in the block look: the map's lost area #ee6a3a (shader 0.145, 0.722, 0.851),
+   the key swatches the same, chart fills / bars / triangle #ee6a3a (ACC in realmap.js), loss figures on dark #ee6a3a
    on the dark, and a deeper #c2481e where a loss figure sits on the light sky (narrow screens). */
-body.block { --loss: #25b8d9 !important; --acc: #25b8d9 !important; }
-body.block .ed-n.ed-loss:not(#_), body.block .ed-read .ed-n.ed-loss:not(#_), body.block .hc-dl .hc-loss:not(#_) { color: #5ccfe8 !important; }
-body.block :is(.gl-pct, .gl-pct span):not(#_):not(#_) { color: #5ccfe8 !important; }
-body.block .map-key .hn-lost:not(#_):not(#_), body.block .hk-lost:not(#_):not(#_), body.block .hist-note .hn-lost:not(#_):not(#_) { background: #25b8d9 !important; }
+body.block { --loss: #ee6a3a !important; --acc: #ee6a3a !important; }
+body.block .ed-n.ed-loss:not(#_), body.block .ed-read .ed-n.ed-loss:not(#_), body.block .hc-dl .hc-loss:not(#_) { color: #ee6a3a !important; }
+body.block :is(.gl-pct, .gl-pct span):not(#_):not(#_) { color: #ee6a3a !important; }
+body.block .map-key .hn-lost:not(#_):not(#_), body.block .hist-note .hn-lost:not(#_):not(#_) { background: #ee6a3a !important; }
 @media (max-width: 900px) { body.block .ed-read .ed-fig .ed-n.ed-loss:not(#_):not(#_) { color: #c2481e !important; } }
 
 /* ===== NAMES AND SEARCH OFF FOR NOW =====
@@ -1572,7 +1543,7 @@ body.block #tri-card .gl-key b { font-weight: 400; color: #eef1f3; font-variant-
 body.block #tri-card .gl-key li:nth-child(2) b { color: var(--loss); }
 body.block #tri-card .gl-note:not(#_):not(#_) { max-width: 260px; margin: 0 0 10px auto !important; padding: 0 !important; border: 0 !important; text-transform: none !important; letter-spacing: .01em !important; line-height: 1.5; color: #9fb0bf !important; text-align: left; }
 body.block #tri-card .gl-note::after { display: none !important; }
-body.block #tri-card .tri-block { display: inline-block; margin-top: 2px; }
+
 /* the close button inside the card's backing; narrow screens: a compact card that fits above the controls */
 body.block #tri-card.ed-gl .ed-x:not(#_):not(#_) { right: 8px; top: 6px; color: #9fb0bf; }
 body.block #tri-card.ed-gl .ed-x:not(#_):not(#_):hover { color: #eef1f3; }
@@ -1612,12 +1583,12 @@ body.block .gl-marker-name:not(#_) { font-size: var(--fs-s) !important; }
   background: radial-gradient(circle, rgba(46,95,140,.90) 0%, rgba(84,148,204,.66) 37%, rgba(139,187,227,.36) 57%, rgba(139,187,227,0) 73%) !important; }
 .gl-marker:is(:hover, :focus-visible)::before {
   background: radial-gradient(circle, rgba(29,35,41,.92) 0%, rgba(84,148,204,.85) 37%, rgba(185,214,238,.5) 57%, rgba(185,214,238,0) 73%) !important; }
-/* orange markers, softer: the melt orange of the site (#25b8d9 / #25b8d9) as a smooth glow with more stops and
+/* orange markers, softer: the melt orange of the site (#ee6a3a / #ee6a3a) as a smooth glow with more stops and
    lower opacity, so neighbouring markers melt into one another instead of piling up as blobs */
 .gl-marker::before { scale: 1.35;
-  background: radial-gradient(circle, rgba(37,184,217,.78) 0%, rgba(37,184,217,.56) 22%, rgba(37,184,217,.32) 42%, rgba(37,184,217,.14) 60%, rgba(92,207,232,0) 74%) !important; }
+  background: radial-gradient(circle, rgba(238,106,58,.78) 0%, rgba(238,106,58,.56) 22%, rgba(238,106,58,.32) 42%, rgba(238,106,58,.14) 60%, rgba(238,106,58,0) 74%) !important; }
 .gl-marker:is(:hover, :focus-visible)::before { scale: 1.5;
-  background: radial-gradient(circle, rgba(194,72,30,.95) 0%, rgba(37,184,217,.78) 24%, rgba(37,184,217,.42) 46%, rgba(37,184,217,.16) 62%, rgba(92,207,232,0) 76%) !important; }
+  background: radial-gradient(circle, rgba(194,72,30,.95) 0%, rgba(238,106,58,.78) 24%, rgba(238,106,58,.42) 46%, rgba(238,106,58,.16) 62%, rgba(238,106,58,0) 76%) !important; }
 .gl-marker::before { transition: background .2s, scale .2s; }
 
 /* ===== THE PAGE DOES NOT ZOOM, ONLY THE MAP =====
@@ -1629,24 +1600,28 @@ html, body.block { touch-action: pan-x pan-y; }
    Three small icon buttons (as in the Prototype_interface timeline filters) switch the strips of the chart on and off:
    01 ice volume, 02 mass balance, 03 summer temperature. They sit above the chart's right end, over the year slider. */
 .tl-show { display: none; }
-body.block .tl-show { display: flex; position: absolute; right: 0; top: -34px; z-index: 3; gap: 6px; }
+body.block .dock-controls {
+  display: grid; grid-template-columns: repeat(4, minmax(var(--map-control-size), 1fr)); justify-items: center;
+}
+body.block .tl-show {
+  display: grid; grid-column: 2 / -1; justify-self: stretch; grid-template-columns: repeat(3, 1fr); justify-items: center;
+}
+body.block .dock-play:not(#_):not(#_) {
+  flex-direction: column; align-items: stretch; width: max-content; max-width: 100%; gap: 10px;
+}
+body.block .dock-play .year { text-align: center; }
 body.block.intro .tl-show, body.block.howto-open .tl-show { opacity: 0; pointer-events: none; }
 body.block .tl-show button {
-  display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border-radius: 6px;
+  display: grid; place-items: center; width: var(--map-control-size); height: var(--map-control-size); padding: 0; border-radius: 6px;
   background: rgba(29, 35, 41, .42); border: 1px solid rgba(159, 176, 191, .32); color: #9fb0bf;
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); cursor: pointer;
   transition: background-color .15s ease, color .15s ease, border-color .15s ease;
 }
 body.block .tl-show button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 body.block .tl-show button:hover { color: #f2f1ed; border-color: rgba(242, 241, 237, .6); }
-body.block .tl-show button[aria-pressed="true"] { background: rgba(37,184,217, .18); border-color: rgba(92,207,232,.8); color: #5ccfe8; }
+body.block .tl-show button[aria-pressed="true"] { background: rgba(238,106,58, .18); border-color: rgba(238,106,58,.8); color: #ee6a3a; }
 body.block .tl-show button[aria-pressed="false"] { opacity: .7; }
-body.block .tl-show button:focus-visible { outline: 2px solid #5ccfe8; outline-offset: 2px; }
-/* narrow: the controls row above the chart is full, so the buttons sit just above it, at the right over the map */
-@media (max-width: 900px) {
-  body.block .tl-show { top: auto; bottom: calc(100% + 54px); gap: 5px; }
-  body.block .tl-show button { width: 24px; height: 24px; }
-}
+body.block .tl-show button:focus-visible { outline: 2px solid #ee6a3a; outline-offset: 2px; }
 
 /* ------------------------------------------------------------------ FIGURES AT THE SIDE
    As in the Prototype_interface metrics list: the three figures are no longer a row over the chart (or across the sky on
@@ -1670,7 +1645,7 @@ body.block .ed-read .ed-fig .ed-k:not(#_):not(#_) { order: -1; margin: 0 !import
   letter-spacing: .08em; color: #9fb0bf !important; text-shadow: none !important; }
 body.block .ed-read .ed-fig .ed-n:not(#_):not(#_) { margin: 0 !important; font-size: 15px !important; font-weight: 400 !important; letter-spacing: 0 !important;
   color: #f2f1ed !important; text-shadow: none !important; white-space: nowrap; text-align: right; }
-body.block .ed-read .ed-fig .ed-n.ed-loss:not(#_):not(#_) { color: #5ccfe8 !important; }
+body.block .ed-read .ed-fig .ed-n.ed-loss:not(#_):not(#_) { color: #ee6a3a !important; }
 body.block .ed-read .ed-fig .ed-n small:not(#_):not(#_) { font-size: 10px !important; color: rgba(229, 228, 226, .55) !important; }
 body.block.has-sel .ed-read .ed-figs:not(#_):not(#_), body.block.intro .ed-read .ed-figs:not(#_):not(#_), body.block.howto-open .ed-read .ed-figs:not(#_):not(#_) { opacity: 0 !important; }
 @media (max-width: 900px) {
@@ -1684,19 +1659,19 @@ body.block.has-sel .ed-read .ed-figs:not(#_):not(#_), body.block.intro .ed-read 
    chosen year (icon + figure, loss and warmth in orange, gain and cool in ice blue). The figures panel and the values at the
    right end of the strips are gone; the ice volume row also gives the ice lost since 1915. */
 body.block .ed-read .ed-figs:not(#_):not(#_) { display: none !important; }
-body.block .tl .tl-sep { stroke: rgba(159, 176, 191, .16); stroke-width: 1; }
+
 body.block .tl text.tl-row:not(#_):not(#_) { font: 400 10px var(--mono-f) !important; letter-spacing: .1em; text-transform: uppercase; fill: #9fb0bf !important; }
-body.block .tl text.tl-sub { font: 400 9.5px var(--mono-f); letter-spacing: .04em; fill: rgba(159, 176, 191, .62); }
+
 body.block .tl text.tl-lv { font: 400 16px var(--ed-font); font-variant-numeric: tabular-nums; fill: #f2f1ed; }
-body.block .tl text.tl-lv.tl-neg { fill: #5ccfe8; }
-body.block .tl text.tl-lv.tl-pos { fill: #9fc3e0; }
+body.block .tl text.tl-lv.tl-neg { fill: var(--mass-balance-loss); }
+body.block { --mass-balance-loss: #ee6a3a; --mass-balance-loss-bar: #ee6a3a; --mass-balance-gain: #9fc3e0; }
+body.block .tl text.tl-lv.tl-pos { fill: var(--mass-balance-gain); }
 body.block .tl .tl-lv .tl-lu { font: 400 10px var(--mono-f); fill: rgba(229, 228, 226, .55); }
-body.block .tl .tl-lv .tl-ll { font: 400 11px var(--mono-f); letter-spacing: .02em; fill: #5ccfe8; }
-body.block .tl .tl-ico path { fill: none; stroke: #9fb0bf; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
 @media (max-width: 900px) {
   body.block .tl text.tl-lv { font-size: 14px; }
-  body.block .tl text.tl-row:not(#_):not(#_) { font-size: 9px !important; letter-spacing: .06em; }
-  body.block .tl text.tl-sub { font-size: 8.5px; }
+  body.block .tl text.tl-row:not(#_):not(#_) { font-size: var(--fs-s) !important; letter-spacing: .06em; }
+  
 }
 body.block .tl text.tl-lv:not(#_):not(#_) { font-size: var(--fs-m) !important; letter-spacing: 0; }
 
@@ -1704,8 +1679,6 @@ body.block .tl text.tl-lv:not(#_):not(#_) { font-size: var(--fs-m) !important; l
    The map key at the left (Ice today / Lost …) is hidden, and the chart's left column keeps only names and values:
    no rules between the rows, no second line of units. */
 body.block #hist-note:not(#_):not(#_) { display: none !important; }
-body.block .tl .tl-sep:not(#_) { display: none; }
-body.block .tl text.tl-sub:not(#_) { display: none; }
 
 /* ------------------------------------------------------------------ NO COMPARE, NO CLIMATE, A BIG YEAR
    The "Compare with" and "Climate" switches are hidden; the year next to the play button is large. */
@@ -1726,10 +1699,10 @@ body.block .dock-play .year:not(#_):not(#_) { font-size: 56px !important; line-h
   body.block { --dock-h: 272px; }
   body.block .dock:not(#_):not(#_) { bottom: 44px !important; padding: 44px 0 12px !important; border-top: 1px solid rgba(159, 176, 191, .22) !important;
     border-bottom: 1px solid rgba(159, 176, 191, .22) !important; align-items: start; }
-  body.block .dock-l:not(#_):not(#_) { align-content: start; align-self: start; padding: 0 !important; }
-  body.block .dock-play:not(#_) { margin-top: -6px; }
-  body.block .tl-show:not(#_):not(#_) { top: -36px; }
-  body.block .ed-ctl:not(#_):not(#_) { bottom: 11px !important; left: 44px !important; }
+  body.block .dock-l:not(#_):not(#_) { align-content: stretch; align-self: stretch; padding: 0 0 2px !important; }
+  body.block .dock-play:not(#_) { margin-top: -6px; justify-content: space-between; }
+  body.block .dock-play .year { text-box-trim: trim-end; text-box-edge: cap alphabetic; }
+  body.block .ed-ctl:not(#_):not(#_) { bottom: 15px !important; left: 44px !important; }
   body.block .foot:not(#_):not(#_) { bottom: 15px !important; right: 44px !important; left: auto !important; }
 }
 @media (min-width: 901px) and (max-height: 860px) { body.block { --dock-h: 264px; } }
@@ -1743,7 +1716,6 @@ body.block .dock-play .year:not(#_):not(#_) { font-size: 56px !important; line-h
   body.block .dock-l:not(#_):not(#_) { align-self: stretch; border-right: 1px solid rgba(159, 176, 191, .16) !important; }
 }
 @media (max-width: 900px) { body.block .dock:not(#_):not(#_) { border-radius: 0 !important; border-left: 0 !important; border-right: 0 !important; } }
-@media (max-width: 900px) { body.block .tl-show:not(#_):not(#_) { top: auto; bottom: calc(100% + 16px); } }
 
 /* ------------------------------------------------------------------ NO RULES IN THE BOTTOM
    The structured bottom keeps its layout, but without the thin rules (top, bottom, and between the year and the chart). */
@@ -1754,10 +1726,6 @@ body.block .dock-l:not(#_):not(#_) { border-right: 0 !important; }
    Everything is square: the chart buttons and the play button lose their rounded corners, the icons get square ends. */
 body.block .tl-show button:not(#_):not(#_), body.block #dock .play:not(#_):not(#_) { border-radius: 0 !important; }
 body.block .tl-show button svg:not(#_) { stroke-linecap: square; stroke-linejoin: miter; }
-
-/* ------------------------------------------------------------------ START POP-UP MATCHES THE SITE
-   The key gets the glacier dot of the far view (same orange gradient as .gl-marker); square swatches elsewhere. */
-.hk-dot { border-radius: 50%; background: radial-gradient(circle, rgba(37,184,217,.95) 0%, rgba(37,184,217,.7) 30%, rgba(37,184,217,.35) 58%, rgba(92,207,232,0) 75%); transform: scale(1.4); }
 
 /* ------------------------------------------------------------------ A CALM ALETSCH INTRO
    During the intro there is no big percentage at the left: only the slow camera over the relief and, at the right, a dark
@@ -1792,18 +1760,16 @@ body.block .hero-card .hc-go:hover:not(#_):not(#_) { color: #f2f1ed !important; 
    Glacier markers: a warm ember glow - a pale peach core, amber, then coral fading out (was a flat melt orange).
    The sky (SKY_GLSL in js/realmap.js) is now an alpine dusk: ink navy -> steel blue -> pale haze -> warm pearl. */
 .gl-marker:not(#_)::before { scale: 1.4;
-  background: radial-gradient(circle, rgba(212,242,249,.95) 0%, rgba(92,207,232,.82) 14%, rgba(37,184,217,.55) 32%, rgba(37,184,217,.26) 52%, rgba(14,127,153,.08) 66%, rgba(14,127,153,0) 76%) !important; }
+  background: radial-gradient(circle, rgba(255,226,214,.95) 0%, rgba(238,106,58,.82) 14%, rgba(238,106,58,.55) 32%, rgba(238,106,58,.26) 52%, rgba(191,74,31,.08) 66%, rgba(191,74,31,0) 76%) !important; }
 .gl-marker:not(#_):is(:hover, :focus-visible)::before { scale: 1.6;
-  background: radial-gradient(circle, rgba(255,246,234,1) 0%, rgba(255,196,124,.92) 16%, rgba(37,184,217,.66) 34%, rgba(37,184,217,.32) 54%, rgba(14,127,153,.1) 68%, rgba(14,127,153,0) 78%) !important; }
-.hk-dot:not(#_) { background: radial-gradient(circle, rgba(212,242,249,.95) 0%, rgba(92,207,232,.85) 22%, rgba(37,184,217,.55) 46%, rgba(37,184,217,.2) 64%, rgba(14,127,153,0) 76%) !important; }
+  background: radial-gradient(circle, rgba(255,246,234,1) 0%, rgba(255,196,124,.92) 16%, rgba(238,106,58,.66) 34%, rgba(238,106,58,.32) 54%, rgba(191,74,31,.1) 68%, rgba(191,74,31,0) 78%) !important; }
 
 /* ------------------------------------------------------------------ BIG SOFT MARKERS
    Glacier markers as large soft patches in the accent colour (no pale core, no edge), a little stronger on hover. */
 .gl-marker:not(#_):not(#_)::before { scale: 2.1; box-shadow: none !important;
-  background: radial-gradient(circle, rgba(37,184,217,.78) 0%, rgba(37,184,217,.52) 22%, rgba(37,184,217,.26) 44%, rgba(37,184,217,.09) 62%, rgba(37,184,217,0) 76%) !important; }
+  background: radial-gradient(circle, rgba(238,106,58,.78) 0%, rgba(238,106,58,.52) 22%, rgba(238,106,58,.26) 44%, rgba(238,106,58,.09) 62%, rgba(238,106,58,0) 76%) !important; }
 .gl-marker:not(#_):not(#_):is(:hover, :focus-visible)::before { scale: 2.6;
-  background: radial-gradient(circle, rgba(37,184,217,1) 0%, rgba(37,184,217,.82) 26%, rgba(37,184,217,.5) 48%, rgba(37,184,217,.2) 66%, rgba(37,184,217,0) 80%) !important; }
-.hk-dot:not(#_):not(#_) { background: radial-gradient(circle, rgba(37,184,217,.92) 0%, rgba(37,184,217,.55) 40%, rgba(37,184,217,0) 76%) !important; }
+  background: radial-gradient(circle, rgba(238,106,58,1) 0%, rgba(238,106,58,.82) 26%, rgba(238,106,58,.5) 48%, rgba(238,106,58,.2) 66%, rgba(238,106,58,0) 80%) !important; }
 
 /* ------------------------------------------------------------------ NO BIG PERCENTAGE
    The big Swiss-wide percentage at the left (.ed-big, e.g. −60 %) is hidden everywhere, not only in the intro. */
@@ -1813,23 +1779,24 @@ body.block .ed-big:not(#_):not(#_):not(#_) { display: none !important; }
    Button, glacier rail and detail panel ported from Prototype_interface 2, in this site's palette and square shapes.
    It replaces the triangle glacier card (#tri-card is no longer shown). */
 #tri-card:not(#_):not(#_) { display: none !important; }
-.gx-explore, .gx-rail, .gx-detail { --gx-panel: rgba(36,36,36,.62); --gx-line: rgba(229,228,226,.14); --gx-ink: #ebe4d1; --gx-ink2: rgba(235,228,209,.62); --gx-blue: #25b8d9; --gx-blue-t: #5ccfe8; }
+.gx-explore, .gx-rail, .gx-detail { --gx-panel: rgba(36,36,36,.62); --gx-line: rgba(229,228,226,.14); --gx-ink: #ebe4d1; --gx-ink2: rgba(235,228,209,.62); --gx-blue: #ee6a3a; --gx-blue-t: #ee6a3a; }
 body:not(.block) .gx-explore, body:not(.block) .gx-rail, body:not(.block) .gx-detail, body.embed .gx-explore, body.embed .gx-rail, body.embed .gx-detail { display: none !important; }
 
 .gx-explore { position: fixed; z-index: 16; top: 50%; right: 44px; transform: translateY(-50%); display: flex; align-items: center; gap: 12px;
   padding: 0; border: 0; background: none; color: var(--gx-ink); font-family: var(--ed-font); letter-spacing: .08em; text-transform: uppercase; cursor: pointer;
   text-shadow: 0 0 8px rgba(29,35,41,.9); transition: opacity .2s; }
 .gx-explore:disabled { opacity: 0; pointer-events: none; }
-.gx-explore-icon { display: grid; place-items: center; width: 48px; aspect-ratio: 1; border-radius: 0; color: var(--gx-ink);
+.gx-explore-icon { display: grid; place-items: center; width: var(--map-control-size); height: var(--map-control-size); border-radius: 0; color: var(--gx-ink);
   background: var(--gx-panel); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid var(--gx-line); transition: background .18s, border-color .18s; }
-.gx-explore-icon svg { width: 60%; height: 60%; }
+.gx-explore-icon svg { width: 50%; height: 50%; }
 .gx-explore:is(:hover, :focus-visible) .gx-explore-icon { background: var(--gx-blue); border-color: var(--gx-blue); }
 :is(body.intro, body.gx-open, body.gx-detail-open, body.ed-open) .gx-explore { opacity: 0; visibility: hidden; pointer-events: none; }
 
-.gx-rail { --rail-gap: 5px; position: fixed; z-index: 16; top: 208px; right: 44px; bottom: calc(var(--dock-h, 272px) + 34px); width: clamp(200px, 22vw, 290px);
+body.block { --glacier-panel-top: 36px; }
+.gx-rail { --rail-gap: 5px; --gx-filter-gap: 6px; position: fixed; z-index: 16; top: calc(var(--glacier-panel-top) + 94px + var(--gx-filter-gap)); right: 44px; bottom: calc(var(--dock-h, 272px) + 34px); width: clamp(200px, 22vw, 290px);
   transition: opacity .23s ease, transform .32s ease, visibility .32s; transform-origin: right center; }
 body:not(.gx-open) .gx-rail, body.gx-detail-open .gx-rail, body.ed-open .gx-rail { opacity: 0; transform: translateX(28px) scale(.96); visibility: hidden; pointer-events: none; }
-.gx-tools { position: absolute; inset: auto 14px calc(100% + 8px) 0; display: grid; gap: 5px; grid-template-columns: minmax(0, 1fr) auto; }
+.gx-tools { position: absolute; inset: auto 14px calc(100% + var(--gx-filter-gap)) 0; display: grid; gap: 5px; grid-template-columns: minmax(0, 1fr) auto; }
 .gx-search-row { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 5px; }
 .gx-tools :is(input[type="search"], select, button, .gx-canton summary) {
   box-sizing: border-box; min-width: 0; min-height: 32px; margin: 0; padding: 5px 9px; border: 1px solid var(--gx-line); border-radius: 0;
@@ -1859,7 +1826,7 @@ body:not(.gx-open) .gx-rail, body.gx-detail-open .gx-rail, body.ed-open .gx-rail
 .gx-canton-options label:hover { background: rgba(235,228,209,.08); }
 .gx-canton-options input { margin: 0; accent-color: var(--gx-blue); }
 .gx-loss-key { display: inline-flex; align-items: center; justify-self: end; gap: 6px; min-height: 32px; box-sizing: border-box; padding: 0 9px; color: var(--gx-ink); letter-spacing: .06em; text-transform: uppercase; background: var(--gx-panel); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid var(--gx-line); }
-.gx-loss-key::before { content: ""; width: 16px; height: 10px; background: linear-gradient(90deg, rgba(37,184,217,0), rgba(37,184,217,.85)); }
+.gx-loss-key::before { content: ""; width: 16px; height: 10px; background: linear-gradient(90deg, rgba(238,106,58,0), rgba(238,106,58,.85)); }
 .gx-empty { position: absolute; inset: 0 14px auto 0; margin: 0; padding: 10px; background: var(--gx-panel); color: var(--gx-ink); letter-spacing: .06em; text-transform: uppercase; }
 
 .gx-scroll { box-sizing: border-box; display: flex; flex-direction: column; gap: var(--rail-gap); width: calc(100% - 14px); height: 100%; padding: 1px 2px 6px;
@@ -1870,7 +1837,7 @@ body:not(.gx-open) .gx-rail, body.gx-detail-open .gx-rail, body.ed-open .gx-rail
   border: 1px solid var(--gx-line); border-radius: 0; background-color: var(--gx-panel); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
   color: var(--gx-ink); scroll-snap-align: start; text-align: left; font-family: var(--ed-font); letter-spacing: .06em; text-transform: uppercase; line-height: 1.2;
   overflow-wrap: anywhere; cursor: pointer; transition: width .22s ease, background-color .2s ease, border-color .2s ease; }
-.gx-scroll button.gx-severe { background-image: linear-gradient(90deg, rgba(37,184,217,0) 35%, rgba(37,184,217,.55)); }
+.gx-scroll button.gx-severe { background-image: linear-gradient(90deg, rgba(238,106,58,0) 35%, rgba(238,106,58,.55)); }
 .gx-scroll button:hover { background-color: rgba(60,60,60,.82); border-color: rgba(235,228,209,.32); }
 .gx-scroll button:focus-visible { outline: 1px solid var(--gx-ink); outline-offset: -4px; }
 .gx-scroll button[aria-current] { border-color: var(--gx-blue-t); box-shadow: inset 3px 0 0 var(--gx-blue); }
@@ -1882,10 +1849,12 @@ body:not(.gx-open) .gx-rail, body.gx-detail-open .gx-rail, body.ed-open .gx-rail
 .gx-scrollbar::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 8px; height: 34px; border-radius: 0; background: var(--gx-ink); }
 .gx-scrollbar::-moz-range-thumb { width: 8px; height: 34px; border: 0; border-radius: 0; background: var(--gx-ink); }
 
-.gx-detail { position: fixed; z-index: 17; top: 96px; right: 44px; width: clamp(270px, 25vw, 340px); max-height: calc(100vh - 96px - var(--dock-h, 272px) - 34px);
-  box-sizing: border-box; overflow: auto; scrollbar-width: thin; padding: 22px 22px 18px; color: var(--gx-ink); background: rgba(36,36,36,.62);
+.gx-detail { position: fixed; z-index: 17; top: var(--glacier-panel-top); right: 44px; width: clamp(270px, 25vw, 340px); max-height: calc(100vh - var(--glacier-panel-top) - var(--dock-h, 272px) - 34px);
+  box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; padding: 22px 22px 18px; color: var(--gx-ink); background: rgba(36,36,36,.62);
   -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid var(--gx-line); border-radius: 0; font-family: var(--ed-font);
   visibility: hidden; opacity: 0; transform: translateX(24px); pointer-events: none; transition: opacity .24s ease, transform .32s ease, visibility .32s; --gx-rule: rgba(235,228,209,.16); }
+.gx-detail-heading { flex: none; }
+.gx-detail-scroll { min-height: 0; overflow: auto; scrollbar-width: thin; }
 body.gx-detail-open:not(.ed-open) .gx-detail { visibility: visible; opacity: 1; transform: none; pointer-events: auto; }
 .gx-close { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; padding: 0; border: 0; background: none; color: var(--gx-ink2); cursor: pointer; }
 .gx-close:hover { color: var(--gx-ink); }
@@ -1903,41 +1872,33 @@ body.block .gx-detail strong small:not(#_):not(#_):not(#_) { font-size: var(--fs
 .gx-change { margin-top: 20px; }
 .gx-change h3 { margin: 0 0 12px; padding-bottom: 7px; border-bottom: 1px solid var(--gx-rule); }
 .gx-note { margin: 8px 0 0; color: var(--gx-ink2); line-height: 1.4; }
-.gx-water-sum { display: grid; grid-template-columns: minmax(0, 1fr) 112px; align-items: center; gap: 12px; }
+
+body.block #gx-detail .gx-radar .gx-duration { white-space: normal; }
+.gx-duration-part { display: inline-block; white-space: nowrap; font-weight: inherit; }
 .gx-radar strong { display: block; margin-bottom: 4px; color: var(--gx-blue-t); }
 .gx-radar span { color: var(--gx-ink2); letter-spacing: .04em; text-transform: uppercase; line-height: 1.35; }
 .gx-wicon { display: block; width: 100%; }
 .gx-wbase { fill: rgba(235,228,209,.10); }
 .gx-wfill { fill: var(--gx-blue); }
-.gx-detail-open .gx-wfill { animation: gx-fill 1.4s ease-out both; }
 .gx-wline { fill: none; stroke: var(--gx-ink); stroke-width: 1; stroke-linejoin: round; }
-@keyframes gx-fill { from { transform: translateY(70px); } to { transform: none; } }
-.gx-method { margin-top: 8px; line-height: 1.45; color: var(--gx-ink2); }
+.gx-method { margin-top: 16px; line-height: 1.45; color: var(--gx-ink2); }
 .gx-method summary { cursor: pointer; letter-spacing: .06em; text-transform: uppercase; color: var(--gx-ink); }
 .gx-method p { margin: 6px 0 0; }
-.gx-method a, .gx-block { color: var(--gx-ink); }
+.gx-method a { color: var(--gx-ink); }
 .gx-nav { display: flex; justify-content: space-between; gap: 6px; margin-top: 16px; }
 .gx-action { flex: 1; min-height: 32px; padding: 5px 8px; border: 1px solid var(--gx-line); border-radius: 0; background: rgba(235,228,209,.04); color: var(--gx-ink);
   font-family: var(--ed-font); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; white-space: nowrap; }
 .gx-action:hover:not(:disabled) { background: var(--gx-blue); border-color: var(--gx-blue); color: #fff; }
 .gx-action:disabled { opacity: .4; cursor: default; }
-.gx-block:not([hidden]) { display: inline-block; margin-top: 14px; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; }
-.gx-block:hover { color: var(--gx-blue-t); }
-@media (prefers-reduced-motion: reduce) { .gx-rail, .gx-detail, .gx-scroll button { transition: none; } .gx-detail-open .gx-wfill { animation: none; } }
+
+@media (prefers-reduced-motion: reduce) { .gx-rail, .gx-detail, .gx-scroll button { transition: none; } }
 @media (max-width: 900px) {
   .gx-explore { top: 88px; right: 20px; transform: none; }
-  .gx-explore-icon { width: 40px; }
-  .gx-rail { top: 196px; right: 20px; left: 20px; width: auto; bottom: calc(var(--dock-h, 268px) + 70px); }
+  body.block { --glacier-panel-top: 60px; }
+  .gx-rail { right: 20px; left: 20px; width: auto; bottom: calc(var(--dock-h, 268px) + 70px); }
   .gx-tools { right: 0; }
-  .gx-detail { top: 80px; right: 20px; left: 20px; width: auto; max-height: calc(100vh - 80px - var(--dock-h, 268px) - 70px); padding: 18px 16px 14px; }
+  .gx-detail { right: 20px; left: 20px; width: auto; max-height: calc(100vh - var(--glacier-panel-top) - var(--dock-h, 268px) - 70px); padding: 18px 16px 14px; }
 }
-/* temperature value in its own colours (not the orange of ice loss): raspberry warmer, teal cooler */
-body.block .tl text.tl-lv.tl-warm:not(#_) { fill: #ea7aa0; }
-body.block .tl text.tl-lv.tl-cool:not(#_) { fill: #7cc4c9; }
-/* temperature value in the loading-page tones: eggshell warmer, slate-grey cooler */
-body.block .tl text.tl-lv.tl-warm:not(#_):not(#_) { fill: #e5e4e2; }
-body.block .tl text.tl-lv.tl-cool:not(#_):not(#_) { fill: #8ea0ae; }
-
 
 /* ------------------------------------------------------------------ WHAT EXPLORE OPENS, AS IN THE PINK PROTOTYPE
    The glacier rail and the detail panel copy Prototype_interface (updated, pink; read from Prototype_interface_UPDATED.zip):
@@ -1950,7 +1911,7 @@ body.block .tl text.tl-lv.tl-cool:not(#_):not(#_) { fill: #8ea0ae; }
 body.block .gx-rail *:not(#_):not(#_), body.block .gx-detail *:not(#_):not(#_) { font-family: var(--p-font); letter-spacing: normal; text-transform: none; }
 body.block .gx-rail :is(input, select, button, summary, label, span, p):not(#_):not(#_) { font-size: 12px !important; }
 /* tools */
-.gx-tools:not(#_) { inset: auto 16px calc(100% + 6px) 0; }
+.gx-tools:not(#_) { right: 16px; }
 .gx-tools :is(input[type="search"], select, button, .gx-canton summary):not(#_):not(#_) {
   min-height: 32px; padding: 5px 8px; border: 1px solid var(--p-border); border-radius: 5px; color: var(--p-ink); background-color: var(--p-panel);
   -webkit-backdrop-filter: none; backdrop-filter: none; font-weight: 650; }
@@ -1991,7 +1952,7 @@ body.block .gx-close:not(#_):not(#_) { top: 6px; right: 7px; width: 32px; height
 body.block #gx-name:not(#_):not(#_) { margin: 0 0 16px; padding-right: 24px; font-size: 30px !important; font-weight: 850; line-height: .98; letter-spacing: -.06em; text-transform: none; }
 body.block .gx-location:not(#_):not(#_) { margin: -6px 0 14px; color: var(--p-ink); font-size: 12px !important; letter-spacing: normal; text-transform: none; }
 body.block .gx-location *:not(#_):not(#_) { font-size: 12px !important; }
-.gx-location svg:not(#_) { width: 16px; height: 16px; stroke-width: 1.7; }
+.gx-location svg:not(#_), .gx-cmp-equals { width: 16px; height: 16px; stroke-width: 1.7; }
 .gx-row:not(#_) { min-height: 39px; padding-block: 7px; gap: 8px; border-top-color: var(--p-rule); }
 .gx-row:not(#_):last-child { border-bottom-color: var(--p-rule); }
 body.block .gx-row > span:not(#_):not(#_), body.block .gx-change h3:not(#_):not(#_) { font-size: 12px !important; font-weight: 800; text-transform: uppercase; letter-spacing: normal; }
@@ -2002,28 +1963,28 @@ body.block .gx-detail strong small:not(#_):not(#_):not(#_) { font-size: 12px !im
 .gx-change h3:not(#_) { margin: 0 0 12px; padding-bottom: 6px; border-bottom-color: var(--p-rule); }
 body.block .gx-radar strong:not(#_):not(#_) { margin: 0; font-size: 18px !important; font-weight: 850; line-height: 1; letter-spacing: -.06em; color: var(--p-ink); }
 body.block .gx-radar span:not(#_):not(#_) { font-size: 12px !important; font-weight: 700; text-transform: none; letter-spacing: normal; color: var(--p-ink); }
-.gx-water-sum:not(#_) { grid-template-columns: minmax(0, 1fr) minmax(70px, 34%); gap: 10px; }
+
 .gx-wbase:not(#_) { fill: #fff5fc; }
 .gx-wfill:not(#_) { fill: #62b9e4; }
 .gx-wline:not(#_) { stroke: #345b83; stroke-width: 1.45; }
 body.block .gx-note:not(#_):not(#_), body.block .gx-method:not(#_):not(#_), body.block .gx-method *:not(#_):not(#_) { font-size: 12px !important; color: var(--p-ink); line-height: 1.4; }
 .gx-method summary:not(#_) { text-decoration: underline; text-underline-offset: 2px; text-transform: none; letter-spacing: normal; }
 .gx-method a:not(#_) { color: inherit; }
-.gx-nav:not(#_) { margin-top: 8px; }
+.gx-nav:not(#_) { margin-top: 16px; }
 body.block .gx-action:not(#_):not(#_) { flex: 0 1 auto; margin-top: 6px; padding: 5px 9px; min-height: 0; border: 1px solid var(--p-border); border-radius: 5px;
   color: var(--p-ink); background: var(--p-panel); font-size: 12px !important; font-weight: 650; text-transform: none; letter-spacing: normal; }
 body.block .gx-action:not(#_):not(#_):hover:not(:disabled) { background: var(--p-hover); border-color: var(--p-border); color: var(--p-ink); }
-body.block .gx-block:not(#_):not(#_) { color: var(--p-acc); font-size: 12px !important; text-transform: none; letter-spacing: normal; text-decoration: underline; text-underline-offset: 2px; }
+
 @media (min-width: 901px) { body.block .gx-detail:not(#_):not(#_) { width: clamp(260px, 27vw, 380px); } }
 body.block #gx-name:not(#_):not(#_) { overflow-wrap: break-word; hyphens: manual; }
 
 /* ------------------------------------------------------------------ EXPLORE: SQUARE, IN OUR COLOURS
    On top of the pink-prototype layout: every corner square, and a touch of this site's palette -
    Alabaster Grey #E5E4E2 panels, Blue Slate #536878 lines and accent, Onyx-like ink #1d2329, the orange of ice loss
-   (#25b8d9) for the selected card and the >75 % loss fade; small labels in spaced capitals as elsewhere on the site. */
+   (#ee6a3a) for the selected card and the >75 % loss fade; small labels in spaced capitals as elsewhere on the site. */
 .gx-rail, .gx-detail { --p-surface: #e5e4e2; --p-panel: rgba(229,228,226,.96); --p-hover: #d6d8da; --p-sel: #f3e3db; --p-ink: #1d2329;
   --p-border: rgba(83,104,120,.55); --p-acc: #536878; --p-muted: #536878; --p-rule: rgba(83,104,120,.35);
-  --p-loss-fade: linear-gradient(90deg, rgba(37,184,217,.42), rgba(37,184,217,.10) 55%, transparent 90%); }
+  --p-loss-fade: linear-gradient(90deg, rgba(238,106,58,.42), rgba(238,106,58,.10) 55%, transparent 90%); }
 body.block :is(.gx-rail, .gx-detail) :is(button, input, select, summary, .gx-canton-options, .gx-empty, .gx-scrollbar):not(#_):not(#_):not(#_),
 body.block .gx-scroll button:not(#_):not(#_):not(#_), body.block .gx-detail:not(#_):not(#_):not(#_) { border-radius: 0; }
 .gx-scrollbar:not(#_):not(#_)::-webkit-slider-thumb { border-radius: 0; background: #536878; }
@@ -2037,23 +1998,23 @@ body.block .gx-action:not(#_):not(#_):not(#_), body.block .gx-row > span:not(#_)
 body.block .gx-change h3:not(#_):not(#_):not(#_), body.block .gx-loss-key:not(#_):not(#_):not(#_), body.block .gx-canton-options label:not(#_):not(#_):not(#_) {
   font-size: 10px !important; letter-spacing: .08em; text-transform: uppercase; font-weight: 400; }
 body.block .gx-row > span:not(#_):not(#_):not(#_) .gx-per { text-transform: none; letter-spacing: .02em; }
-body.block .gx-scroll button[aria-current]:not(#_):not(#_):not(#_) { color: #1d2329; background-color: var(--p-sel); border-color: #25b8d9; box-shadow: inset 4px 0 0 #25b8d9; }
-body.block .gx-row:last-child strong:not(#_):not(#_):not(#_), body.block .gx-radar strong:not(#_):not(#_):not(#_) { color: #0e7f99; }
+body.block .gx-scroll button[aria-current]:not(#_):not(#_):not(#_) { color: #1d2329; background-color: var(--p-sel); border-color: #ee6a3a; box-shadow: inset 4px 0 0 #ee6a3a; }
+body.block .gx-row:last-child strong:not(#_):not(#_):not(#_), body.block .gx-radar strong:not(#_):not(#_):not(#_) { color: #bf4a1f; }
 .gx-wbase:not(#_):not(#_) { fill: #f4f3f1; }
 .gx-wfill:not(#_):not(#_) { fill: #536878; }
 .gx-wline:not(#_):not(#_) { stroke: #1d2329; stroke-width: 1.2; }
 body.block .gx-action:not(#_):not(#_):not(#_):hover:not(:disabled) { background: #536878; border-color: #536878; color: #e5e4e2; }
-body.block .gx-block:not(#_):not(#_):not(#_) { color: #0e7f99; font-size: 10px !important; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; }
+
 .gx-close:not(#_):not(#_):hover { background: #d6d8da; }
-.gx-canton-options input:not(#_):not(#_) { accent-color: #25b8d9; }
+.gx-canton-options input:not(#_):not(#_) { accent-color: #ee6a3a; }
 
 /* ------------------------------------------------------------------ EXPLORE, POLISHED IN THE SITE'S OWN STYLE
    The rail and the panel join the rest of the site: dark translucent glass panels (as the glacier card and the
    chart band), thin alabaster lines, alabaster ink, Blue Slate and the orange of ice loss as the only accents, square
    corners, calm type (no heavy bold). Each card now also shows the glacier's mapped area for the year. */
-.gx-rail, .gx-detail { --p-panel: rgba(22,27,32,.74); --p-hover: rgba(44,53,61,.86); --p-sel: rgba(37,184,217,.16); --p-ink: #e5e4e2;
+.gx-rail, .gx-detail { --p-panel: rgba(22,27,32,.74); --p-hover: rgba(44,53,61,.86); --p-sel: rgba(238,106,58,.16); --p-ink: #e5e4e2;
   --p-border: rgba(229,228,226,.14); --p-acc: #536878; --p-muted: rgba(229,228,226,.58); --p-rule: rgba(229,228,226,.12);
-  --p-loss-fade: linear-gradient(90deg, transparent 30%, rgba(37,184,217,.30)); }
+  --p-loss-fade: linear-gradient(90deg, transparent 25%, color-mix(in srgb, var(--mass-balance-loss-bar) 72%, transparent)); }
 body.block :is(.gx-tools input[type="search"], .gx-tools select, .gx-tools button, .gx-tools summary, .gx-scroll button, .gx-detail, .gx-action):not(#_):not(#_):not(#_):not(#_) {
   background-color: var(--p-panel); border: 1px solid var(--p-border); color: var(--p-ink); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 body.block :is(.gx-tools button, .gx-tools summary, .gx-scroll button, .gx-action):not(#_):not(#_):not(#_):not(#_):hover:not(:disabled) { background-color: var(--p-hover); border-color: rgba(229,228,226,.32); color: var(--p-ink); }
@@ -2062,21 +2023,20 @@ body.block :is(.gx-tools button, .gx-tools summary, .gx-scroll button, .gx-actio
 #gx-sort:not(#_):not(#_):not(#_), #gx-canton-summary:not(#_):not(#_):not(#_) {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m2.5 4.5 3.5 3.5 3.5-3.5' fill='none' stroke='%23e5e4e2' stroke-width='1.2'/%3E%3C/svg%3E"); }
 #gx-sort option { background: #1d2329; color: #e5e4e2; }
-#gx-all:not(#_):not(#_):not(#_):not(#_) { background-color: #25b8d9; border-color: #25b8d9; color: #112a45; }
-#gx-all:not(#_):not(#_):not(#_):not(#_):hover { background-color: #0e7f99; border-color: #0e7f99; color: #fff; }
+#gx-all:not(#_):not(#_):not(#_):not(#_) { background-color: #ee6a3a; border-color: #ee6a3a; color: #112a45; }
+#gx-all:not(#_):not(#_):not(#_):not(#_):hover { background-color: #bf4a1f; border-color: #bf4a1f; color: #fff; }
 .gx-canton-options:not(#_):not(#_):not(#_) { background: #1d2329; border-color: var(--p-border); color: var(--p-ink); }
 .gx-canton-options label:not(#_):not(#_):hover { background: rgba(229,228,226,.08); }
-body.block .gx-loss-key:not(#_):not(#_):not(#_):not(#_) { min-height: 32px; padding: 0 9px; color: var(--p-ink); text-shadow: none;
-  background: var(--p-panel); border: 1px solid var(--p-border); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
-.gx-loss-key:not(#_):not(#_):not(#_)::before { background: linear-gradient(90deg, rgba(37,184,217,.1), rgba(37,184,217,.85)); }
+body.block .gx-loss-key:not(#_):not(#_):not(#_):not(#_) { padding: 0 9px; color: #111416; cursor: default; }
+.gx-loss-key:not(#_):not(#_):not(#_)::before { background: linear-gradient(90deg, transparent, var(--mass-balance-loss-bar, #ee6a3a)); }
 /* cards: name and area, calm type */
 body.block .gx-scroll button:not(#_):not(#_):not(#_):not(#_) { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: 3px;
   min-height: 46px; padding: 7px 12px; }
 body.block .gx-scroll button .gx-card-name:not(#_):not(#_):not(#_), body.block .gx-scroll button .gx-card-name span:not(#_):not(#_):not(#_) {
   font-size: 13px !important; font-weight: 400; letter-spacing: .02em; line-height: 1.2; color: var(--p-ink); }
-body.block .gx-scroll button .gx-card-area:not(#_):not(#_):not(#_) { font-size: 10px !important; letter-spacing: .06em; color: var(--p-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
 body.block .gx-scroll button.gx-severe:not(#_):not(#_):not(#_):not(#_) { background-image: var(--p-loss-fade); }
-body.block .gx-scroll button[aria-current]:not(#_):not(#_):not(#_):not(#_) { background-color: var(--p-sel); border-color: rgba(37,184,217,.7); box-shadow: inset 3px 0 0 #25b8d9; }
+body.block .gx-scroll button[aria-current]:not(#_):not(#_):not(#_):not(#_) { background-color: var(--p-sel); border-color: rgba(238,106,58,.7); box-shadow: inset 3px 0 0 #ee6a3a; }
 .gx-scrollbar:not(#_):not(#_):not(#_) { background: linear-gradient(rgba(229,228,226,.25), rgba(229,228,226,.25)) center / 2px 100% no-repeat; }
 .gx-scrollbar:not(#_):not(#_):not(#_)::-webkit-slider-thumb { background: #e5e4e2; width: 6px; }
 .gx-scrollbar:not(#_):not(#_):not(#_)::-moz-range-thumb { background: #e5e4e2; width: 6px; }
@@ -2091,15 +2051,14 @@ body.block .gx-row > span:not(#_):not(#_):not(#_):not(#_), body.block .gx-change
 body.block .gx-per:not(#_):not(#_):not(#_) { color: var(--p-muted); font-size: 10px !important; }
 body.block .gx-row strong:not(#_):not(#_):not(#_) { font-size: 18px !important; font-weight: 400; letter-spacing: 0; color: #e5e4e2; }
 body.block .gx-detail strong small:not(#_):not(#_):not(#_):not(#_) { color: var(--p-muted); font-size: 10px !important; }
-body.block .gx-row:last-child strong:not(#_):not(#_):not(#_):not(#_), body.block .gx-radar strong:not(#_):not(#_):not(#_):not(#_) { color: #25b8d9; font-weight: 400; letter-spacing: 0; }
+body.block .gx-row:last-child strong:not(#_):not(#_):not(#_):not(#_), body.block .gx-radar strong:not(#_):not(#_):not(#_):not(#_) { color: #ee6a3a; font-weight: 400; letter-spacing: 0; }
 body.block .gx-radar span:not(#_):not(#_):not(#_) { color: var(--p-muted); font-size: 10px !important; font-weight: 400; letter-spacing: .06em; text-transform: uppercase; }
 body.block :is(.gx-note, .gx-method, .gx-method *):not(#_):not(#_):not(#_) { color: var(--p-muted); font-size: 10px !important; }
 body.block .gx-method summary:not(#_):not(#_):not(#_) { color: var(--p-ink); text-decoration: none; letter-spacing: .08em; text-transform: uppercase; }
 .gx-wbase:not(#_):not(#_):not(#_) { fill: rgba(229,228,226,.08); }
-.gx-wfill:not(#_):not(#_):not(#_) { fill: #25b8d9; fill-opacity: .85; }
+.gx-wfill:not(#_):not(#_):not(#_) { fill: var(--water-fill, #ee6a3a); }
 .gx-wline:not(#_):not(#_):not(#_) { stroke: #e5e4e2; stroke-width: 1; }
 body.block .gx-action:not(#_):not(#_):not(#_):not(#_) { flex: 1; padding: 8px 9px; text-align: center; }
-body.block .gx-block:not(#_):not(#_):not(#_):not(#_) { color: #25b8d9; margin-top: 16px; }
 
 /* ------------------------------------------------------------------ EXPLORE IN WHITE
    The same calm, square layout, but white: white translucent glass, dark ink (#1d2329), thin dark lines; orange stays
@@ -2115,11 +2074,11 @@ body.block :is(.gx-tools button, .gx-tools summary, .gx-scroll button, .gx-actio
 .gx-canton-options label:not(#_):not(#_):not(#_):hover { background: #f1f1ef; }
 body.block #gx-name:not(#_):not(#_):not(#_):not(#_) { color: #1d2329; }
 body.block .gx-row strong:not(#_):not(#_):not(#_):not(#_) { color: #1d2329; }
-body.block .gx-row:last-child strong:not(#_):not(#_):not(#_):not(#_):not(#_), body.block .gx-radar strong:not(#_):not(#_):not(#_):not(#_):not(#_) { color: #0e7f99; }
-body.block .gx-block:not(#_):not(#_):not(#_):not(#_):not(#_) { color: #0e7f99; }
+body.block .gx-row:last-child strong:not(#_):not(#_):not(#_):not(#_):not(#_), body.block .gx-radar strong:not(#_):not(#_):not(#_):not(#_):not(#_) { color: #bf4a1f; }
+
 .gx-close:not(#_):not(#_):not(#_):not(#_):hover { color: #1d2329; }
-.gx-wbase:not(#_):not(#_):not(#_):not(#_) { fill: #f1f1ef; }
-.gx-wline:not(#_):not(#_):not(#_):not(#_) { stroke: #1d2329; }
+.gx-wbase:not(#_):not(#_):not(#_):not(#_) { fill: #000; }
+.gx-wline:not(#_):not(#_):not(#_):not(#_) { stroke: #000; }
 .gx-scrollbar:not(#_):not(#_):not(#_):not(#_) { background: linear-gradient(rgba(255,255,255,.55), rgba(255,255,255,.55)) center / 2px 100% no-repeat; }
 .gx-scrollbar:not(#_):not(#_):not(#_):not(#_)::-webkit-slider-thumb { background: #fff; }
 .gx-scrollbar:not(#_):not(#_):not(#_):not(#_)::-moz-range-thumb { background: #fff; }
@@ -2130,36 +2089,40 @@ body.block .gx-block:not(#_):not(#_):not(#_):not(#_):not(#_) { color: #0e7f99; }
   border-block: 1px solid var(--p-rule, rgba(29,35,41,.10)); }
 .gx-row + .gx-hist { border-top: 0; }
 body.block .gx-hist strong:not(#_):not(#_):not(#_) { display: block; font-size: 30px !important; line-height: 1; letter-spacing: -.04em; font-weight: 400; color: #1d2329; }
-body.block .gx-hist[data-direction="loss"] strong:not(#_):not(#_):not(#_) { color: #0e7f99; }
+body.block .gx-hist[data-direction="loss"] strong:not(#_):not(#_):not(#_) { color: #bf4a1f; }
 body.block .gx-hist p:not(#_):not(#_) { margin: 6px 0 2px; color: #1d2329; font-size: 12px !important; text-transform: uppercase; letter-spacing: .08em; }
 body.block .gx-hist span:not(#_):not(#_) { color: var(--p-muted, rgba(29,35,41,.56)); font-size: 11px !important; }
-.gx-hist svg { flex: 0 0 28%; width: 28%; max-width: 90px; }
-.gx-hist-base { fill: rgba(37,184,217,.22); stroke: #0e7f99; stroke-width: 1; }
+.gx-hist svg { flex: 0 1 28%; width: 28%; min-width: 0; max-width: 90px; }
+.gx-hist-base { fill: rgba(238,106,58,.22); stroke: #bf4a1f; stroke-width: 1; }
 .gx-hist-left { fill: #536878; stroke: #1d2329; stroke-width: 1; }
-.gx-water .gx-cmp-per { display: block; margin: 0 0 9px; }
-.gx-cmp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr); align-items: start; gap: 12px;
+.gx-cmp { display: grid; grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr); align-items: start; gap: 10px;
   border-block: 1px solid var(--p-rule, rgba(29,35,41,.10)); padding-block: 10px; }
-.gx-cmp-v + .gx-cmp-v { border-inline-start: 1px solid var(--p-rule, rgba(29,35,41,.10)); padding-inline-start: 12px; }
-.gx-cmp-v h3:not(#_):not(#_) { margin: 0 0 7px; padding: 0; border: 0; }
-body.block .gx-cmp-v > strong:not(#_):not(#_):not(#_) { display: block; font-size: 18px !important; font-weight: 400; color: #0e7f99; white-space: nowrap; }
-.gx-cmp .gx-wicon:not(#_) { display: block; width: min(100%, 90px); margin-top: 8px; }
+.gx-cmp-equals { justify-self: center; margin-top: -1px; fill: none; stroke: #111; stroke-linecap: round; }
+.gx-hist-gain { fill: #000; }
+.gx-hist-gain-baseline { fill: #536878; }
+.gx-cmp-v h3:not(#_):not(#_) { min-height: 2.9em; margin: 0 0 7px; padding: 0; border: 0; }
+body.block .gx-cmp-v > strong:not(#_):not(#_):not(#_) { display: block; font-size: 18px !important; font-weight: 400; color: #bf4a1f; white-space: nowrap; }
+.gx-cmp .gx-wicon:not(#_) { display: block; width: min(100%, 118px); margin-top: 8px; }
+.gx-sweep-caption { margin: 5px 0 0; color: var(--p-muted); line-height: 1.4; }
 
 /* ---------- EXPLORE: THE SITE'S THREE TYPE SIZES, AND EASIER TO USE ----------
    Only the site's own sizes: --fs-s (labels, units, notes, controls) and --fs-m (glacier names, figures, the panel
    title, the close sign), as in the timeline; --fs-l stays for the year. Larger click targets, a clear focus ring,
    readable muted text, and full names on small cards instead of a fading, sliding name. */
 body.block :is(#gx-explore, #gx-rail, #gx-detail) :not(#_):not(#_):not(#_):not(#_):not(#_) { font-size: var(--fs-s) !important; }
-body.block :is(#gx-explore, #gx-rail, #gx-detail) :is(.gx-card-name, .gx-card-name span, #gx-name, #gx-close, .gx-row strong, .gx-cmp-v > strong, .gx-radar strong, .gx-hist strong):not(#_):not(#_):not(#_):not(#_):not(#_) {
+body.block :is(#gx-explore, #gx-rail, #gx-detail) :is(#gx-name, #gx-close, .gx-row strong, .gx-cmp-v > strong, .gx-radar strong, .gx-hist strong):not(#_):not(#_):not(#_):not(#_):not(#_) {
   font-size: var(--fs-m) !important; }
 body.block :is(#gx-rail, #gx-detail) :is(strong small, .gx-radar strong small):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { font-size: var(--fs-s) !important; }
 body.block #gx-name:not(#_):not(#_):not(#_):not(#_) { line-height: 1.25; letter-spacing: .01em; }
 body.block .gx-hist strong:not(#_):not(#_):not(#_):not(#_) { letter-spacing: 0; }
 /* readable secondary text on the white panels */
 body.block :is(.gx-rail, .gx-detail):not(#_) { --p-muted: rgba(29,35,41,.70); }
-/* full names everywhere: small cards wrap the name instead of fading and sliding it */
-body.block .gx-scroll button .gx-card-name:not(#_):not(#_):not(#_):not(#_) { overflow: visible; white-space: normal; -webkit-mask-image: none; mask-image: none; line-height: 1.25; }
-body.block .gx-scroll button .gx-card-text:not(#_):not(#_):not(#_):not(#_) { display: inline; transform: none !important; }
-body.block .gx-scroll button:not(#_):not(#_):not(#_):not(#_):not(#_) { height: auto; min-height: 44px; cursor: pointer; text-align: left; }
+/* Keep names on one line so the mapped area controls the card width. */
+body.block .gx-scroll button .gx-card-name:not(#_):not(#_):not(#_):not(#_) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; -webkit-mask-image: none; mask-image: none; line-height: 1.25; }
+body.block .gx-scroll button .gx-card-text:not(#_):not(#_):not(#_):not(#_) { display: inline; }
+body.block .gx-scroll button .gx-card-name.is-scrolling:not(#_):not(#_):not(#_):not(#_) { text-overflow: clip; }
+body.block .gx-scroll button .gx-card-name.is-scrolling .gx-card-text:not(#_):not(#_):not(#_):not(#_) { display: inline-block; }
+body.block .gx-scroll button:not(#_):not(#_):not(#_):not(#_):not(#_) { height: auto; min-height: 44px; min-width: 0; overflow-wrap: normal; cursor: pointer; text-align: left; }
 /* larger targets for the tools and the panel buttons */
 body.block :is(.gx-tools button, .gx-tools select, .gx-tools summary, .gx-tools input[type="search"]):not(#_):not(#_):not(#_):not(#_) { min-height: 36px; }
 body.block :is(#gx-first, #gx-last, #gx-hide):not(#_):not(#_):not(#_):not(#_) { width: 36px; }
@@ -2167,9 +2130,9 @@ body.block #gx-close:not(#_):not(#_):not(#_):not(#_) { width: 36px; height: 36px
 body.block :is(#gx-prev, #gx-next):not(#_):not(#_):not(#_):not(#_) { min-height: 36px; cursor: pointer; }
 body.block :is(#gx-prev, #gx-next):disabled:not(#_):not(#_):not(#_):not(#_) { cursor: default; }
 /* one clear keyboard focus ring in the accent colour */
-body.block :is(#gx-explore, #gx-rail, #gx-detail) :is(button, select, summary, input, a, label):focus-visible:not(#_):not(#_):not(#_) { outline: 2px solid #25b8d9; outline-offset: 2px; }
+body.block :is(#gx-explore, #gx-rail, #gx-detail) :is(button, select, summary, input, a, label):focus-visible:not(#_):not(#_):not(#_) { outline: 2px solid #ee6a3a; outline-offset: 2px; }
 body.block #gx-explore:focus-visible:not(#_):not(#_) { outline: none; }
-body.block #gx-explore:focus-visible:not(#_):not(#_) .gx-explore-icon { outline: 2px solid #25b8d9; outline-offset: 2px; }
+body.block #gx-explore:focus-visible:not(#_):not(#_) .gx-explore-icon { outline: 2px solid #ee6a3a; outline-offset: 2px; }
 
 /* ---------- HOW IT WORKS: SHORT VERSION (as in the user's reference image) ----------
    Intro line, a rule, four rows "icon · LABEL — what it does", one centred button. Colours are the map's own. */
@@ -2195,9 +2158,9 @@ body.block .hero-card .hc-dl:not(#_):not(#_):not(#_) { display: grid !important;
 body.block .hero-card .hc-dl dt:nth-of-type(2):not(#_):not(#_), body.block .hero-card .hc-dl dd:nth-of-type(2):not(#_):not(#_) { display: block !important; }
 body.block .hero-card .hc-dl dt:not(#_):not(#_):not(#_) { color: #656d75 !important; }
 body.block .hero-card .hc-dl dd:not(#_):not(#_):not(#_) { text-align: right; color: #112a45 !important; }
-body.block .hero-card .hc-dl dd.hc-loss:not(#_):not(#_):not(#_) { color: #0e7f99 !important; }
+body.block .hero-card .hc-dl dd.hc-loss:not(#_):not(#_):not(#_) { color: #bf4a1f !important; }
 .hc-bar { position: relative; height: 6px; margin-top: 12px; background: #e3e8ed; overflow: hidden; }
-.hc-bar i { position: absolute; top: 0; right: 0; bottom: 0; width: 0; background: #25b8d9; }
+.hc-bar i { position: absolute; top: 0; right: 0; bottom: 0; width: 0; background: #ee6a3a; }
 body.block .hero-card .hc-go:not(#_):not(#_):not(#_) { color: #656d75 !important; }
 body.block .hero-card .hc-go:hover:not(#_):not(#_):not(#_) { color: #112a45 !important; }
 @media (max-width: 900px) {
@@ -2215,11 +2178,11 @@ body.block .hero-card .hc-time span:not(#_):not(#_) { font-size: var(--fs-s) !im
 .hc-time b i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #112a45; }
 .hc-time b em { position: absolute; top: 50%; left: 0; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: #112a45; box-shadow: 0 0 0 3px rgba(255,255,255,.95); }
 body.block .hero-card .hc-src:not(#_):not(#_) { margin: 10px 0 0 !important; font-size: var(--fs-s) !important; color: #656d75; letter-spacing: .06em; text-transform: none; line-height: 1.4; min-height: 1.4em; }
-body.block .hero-card .hc-src.is-sum:not(#_):not(#_) { color: #0e7f99; text-transform: uppercase; letter-spacing: .08em; animation: hc-sum .6s ease both; }
+body.block .hero-card .hc-src.is-sum:not(#_):not(#_) { color: #bf4a1f; text-transform: uppercase; letter-spacing: .08em; animation: hc-sum .6s ease both; }
 @keyframes hc-sum { from { opacity: 0; transform: translateY(3px); } }
 .hc-bar i { transition: width .12s linear; }
 body.block .hero-card .hc-year:not(#_):not(#_):not(#_) { transition: color .3s; }
-body.hero-rest.block .hero-card .hc-year:not(#_):not(#_):not(#_) { color: #0e7f99 !important; }
+body.hero-rest.block .hero-card .hc-year:not(#_):not(#_):not(#_) { color: #bf4a1f !important; }
 @media (prefers-reduced-motion: reduce) { .hc-bar i { transition: none; } body.block .hero-card .hc-src.is-sum:not(#_):not(#_) { animation: none; } }
 @media (max-width: 900px) { body.block .hero-card .hc-time:not(#_), body.block .hero-card .hc-src:not(#_) { grid-column: 1 / -1; } }
 
@@ -2232,10 +2195,10 @@ body.block .hero-card:not(#_):not(#_):not(#_):not(#_) { width: 248px; padding: 2
 body.block .hero-card .hc-name:not(#_):not(#_):not(#_):not(#_) { color: #1d2329 !important; letter-spacing: .1em; }
 body.block .hero-card .hc-lbl:not(#_):not(#_) { margin: 14px 0 0 !important; font-size: var(--fs-s) !important; color: #656d75; letter-spacing: .1em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
 body.block .hero-card .hc-big:not(#_):not(#_) { margin: 6px 0 0 !important; font-size: 56px !important; line-height: 1; letter-spacing: -.02em; font-weight: 400;
-  color: #0e7f99; font-variant-numeric: tabular-nums; }
+  color: #bf4a1f; font-variant-numeric: tabular-nums; }
 body.block .hero-card .hc-bar:not(#_):not(#_) { margin-top: 14px; height: 4px; background: #e3e8ed; }
 body.block .hero-card .hc-go:not(#_):not(#_):not(#_):not(#_) { margin-top: 16px !important; padding-top: 12px !important; border-top: 1px solid rgba(29,35,41,.10) !important; width: 100%; display: flex; justify-content: space-between; color: #1d2329 !important; }
-body.block .hero-card .hc-go:hover:not(#_):not(#_):not(#_):not(#_) { color: #0e7f99 !important; }
+body.block .hero-card .hc-go:hover:not(#_):not(#_):not(#_):not(#_) { color: #bf4a1f !important; }
 @media (max-width: 900px) {
   body.block .hero-card:not(#_):not(#_):not(#_):not(#_) { display: block; padding: 14px 16px 12px !important; }
   body.block .hero-card .hc-big:not(#_):not(#_) { font-size: 40px !important; }
@@ -2247,13 +2210,13 @@ body.block .hero-card .hc-go:hover:not(#_):not(#_):not(#_):not(#_) { color: #0e7
    The gap between ring and dot is the ice lost. Dots never overlap (2 px gap); on hover the ring fills softly. */
 .gl-marker:not(#_):not(#_):not(#_) { width: max(14px, var(--marker-size)); height: max(14px, var(--marker-size)); }
 .gl-marker:not(#_):not(#_):not(#_)::before { scale: 1; width: var(--marker-size); height: var(--marker-size);
-  background: #25b8d9 !important; box-shadow: none !important; transition: scale .18s, background .18s; }
+  background: #ee6a3a !important; box-shadow: none !important; transition: scale .18s, background .18s; }
 .gl-marker.has-ring:not(#_):not(#_)::after { content: ""; position: absolute; left: 50%; top: 50%; width: var(--ring-size); height: var(--ring-size);
   translate: -50% -50%; border-radius: 50%; border: 1.25px solid rgba(17,42,69,.72); pointer-events: none; transition: background .18s, border-color .18s; }
-.gl-marker:not(#_):not(#_):not(#_):is(:hover, :focus-visible)::before { scale: 1.15; background: #0e7f99 !important; }
-.gl-marker.has-ring:not(#_):not(#_):is(:hover, :focus-visible)::after { background: rgba(37,184,217,.16); border-color: #112a45; }
+.gl-marker:not(#_):not(#_):not(#_):is(:hover, :focus-visible)::before { scale: 1.15; background: #bf4a1f !important; }
+.gl-marker.has-ring:not(#_):not(#_):is(:hover, :focus-visible)::after { background: rgba(238,106,58,.16); border-color: #112a45; }
 .gl-marker:not(#_):not(#_):is(:hover, :focus-visible) { z-index: 2; }
-.hk-dot:not(#_):not(#_):not(#_) { background: #25b8d9 !important; box-shadow: 0 0 0 2px rgba(17,42,69,.5) !important; transform: none; }
+
 @media (prefers-reduced-motion: reduce) { .gl-marker:not(#_):not(#_):not(#_)::before, .gl-marker.has-ring:not(#_):not(#_)::after { transition: none; } }
 
 /* ---------- INTRO: JUST THE LOSS NUMBER, AS THE OLD BIG FIGURE ----------
@@ -2262,7 +2225,7 @@ body.block .hero-card .hc-go:hover:not(#_):not(#_):not(#_):not(#_) { color: #0e7
 body.block .hero-card:not(#_):not(#_):not(#_):not(#_):not(#_) { left: 40px; right: auto; top: auto; bottom: 64px; transform: none; width: auto; padding: 0 !important;
   background: none !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none; backdrop-filter: none; animation: none; }
 body.block .hero-card > :not(.hc-big):not(#_):not(#_):not(#_) { display: none !important; }
-body.block .hero-card .hc-big:not(#_):not(#_):not(#_) { margin: 0 !important; font: 400 132px/1 var(--disp) !important; letter-spacing: -.04em; color: #25b8d9;
+body.block .hero-card .hc-big:not(#_):not(#_):not(#_) { margin: 0 !important; font: 400 132px/1 var(--disp) !important; letter-spacing: -.04em; color: #ee6a3a;
   font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-height: 860px) { body.block .hero-card .hc-big:not(#_):not(#_):not(#_) { font-size: 100px !important; } }
 @media (max-width: 900px) {
@@ -2272,15 +2235,14 @@ body.block .hero-card .hc-big:not(#_):not(#_):not(#_) { margin: 0 !important; fo
 
 /* Glacier dots: no navy 1931 ring line any more (user's request); the 1931 extent shows only as a soft fill on hover */
 .gl-marker.has-ring:not(#_):not(#_):not(#_)::after { border: 0; }
-.hk-dot:not(#_):not(#_):not(#_):not(#_) { box-shadow: none !important; }
 
-/* Intro number: white, a little higher, with one line under it saying what the figure means */
-body.block .hero-card:not(#_):not(#_):not(#_):not(#_):not(#_) { bottom: 128px; }
+/* Intro number and caption share the timeline year's on-screen position. */
+body.block .hero-card:not(#_):not(#_):not(#_):not(#_):not(#_) { top: var(--hero-figure-top, auto); left: var(--hero-figure-left, 40px); bottom: auto; }
 body.block .hero-card .hc-big:not(#_):not(#_):not(#_) { color: #fff; text-shadow: 0 2px 24px rgba(17,42,69,.35); }
 body.block .hero-card > .hc-cap:not(#_):not(#_):not(#_):not(#_) { display: block !important; margin: 10px 0 0 4px !important; max-width: 340px; font-size: var(--fs-m) !important;
   line-height: 1.35; color: #fff; text-shadow: 0 1px 10px rgba(17,42,69,.45); text-transform: none; letter-spacing: 0; }
 @media (max-width: 900px) {
-  body.block .hero-card:not(#_):not(#_):not(#_):not(#_):not(#_) { bottom: 96px; }
+  body.block .hero-card .hc-big:not(#_):not(#_):not(#_) { font-size: 36px !important; }
   body.block .hero-card > .hc-cap:not(#_):not(#_):not(#_):not(#_) { max-width: 260px; }
 }
 /* Intro caption: shorter and small (the small label size, caps), like the other labels */
@@ -2296,13 +2258,13 @@ body.block .howto:not(#_):not(#_) { inset: 0; left: 0; top: 0; margin: auto; tra
   box-shadow: 0 24px 60px rgba(8,16,26,.45); color: #f4f6f8; animation: ht-fade .45s ease both;
   -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
 @keyframes ht-fade { from { opacity: 0; } to { opacity: 1; } }
-body.block .howto .ht-k:not(#_):not(#_) { color: #5ccfe8; }
+
 body.block .howto .ht-lede:not(#_):not(#_), body.block .howto .ht-legend span:not(#_):not(#_) { color: rgba(244,246,248,.92); }
 body.block .howto .ht-legend:not(#_):not(#_) { border-top-color: rgba(227,232,237,.24); }
 body.block .howto .ht-legend li > span:not(#_)::before { border-top-color: rgba(227,232,237,.40); }
 body.block .howto .ht-legend b:not(#_):not(#_) { color: #fff; }
 body.block .howto .ht-go:not(#_):not(#_) { background: #fff; color: #112a45; }
-body.block .howto .ht-go:not(#_):not(#_):hover { background: #5ccfe8; }
+body.block .howto .ht-go:not(#_):not(#_):hover { background: #ee6a3a; }
 body.block.howto-open::after { content: ""; position: fixed; inset: 0; z-index: 59; background: rgba(17,42,69,.28); pointer-events: none; animation: ht-fade .45s ease both; }
 @media (prefers-reduced-motion: reduce) { body.block .howto:not(#_):not(#_), body.block.howto-open::after { animation: none; } }
 
@@ -2313,27 +2275,27 @@ body.block.howto-open::after { content: ""; position: fixed; inset: 0; z-index: 
 body.block.howto-open::after { content: none; }
 body.block .howto:not(#_):not(#_):not(#_) { width: min(524px, calc(100vw - 24px)); padding: 26px 28px 26px;
   background: rgba(30,34,38,.93) !important; border: 1px solid rgba(229,228,226,.30); box-shadow: none; color: #f0efed; }
-body.block .howto .ht-h:not(#_):not(#_):not(#_):not(#_) { margin: 0 !important; font: 400 30px/1.1 var(--mono-f, monospace) !important; letter-spacing: .06em; text-transform: uppercase; color: #f4f3f1; }
-body.block .howto .ht-lede:not(#_):not(#_):not(#_) { margin: 18px 0 0 !important; font-size: 18px !important; line-height: 1.5; letter-spacing: .02em; color: #e9e8e6; }
+body.block .howto .ht-h:not(#_):not(#_):not(#_):not(#_) { margin: 0 !important; font: 400 var(--fs-m)/1.1 var(--mono-f, monospace) !important; letter-spacing: .06em; text-transform: uppercase; color: #f4f3f1; }
+body.block .howto .ht-lede:not(#_):not(#_):not(#_) { margin: 18px 0 0 !important; font-size: var(--fs-m) !important; line-height: 1.5; letter-spacing: .02em; color: #e9e8e6; }
 body.block .howto .ht-legend:not(#_):not(#_):not(#_) { margin: 22px 0 0; padding: 20px 0 0; border-top: 1px solid rgba(229,228,226,.45); gap: 12px; }
-body.block .howto .ht-legend li:not(#_):not(#_):not(#_) { grid-template-columns: 18px 128px 1fr; gap: 12px; align-items: center; font-size: 13.5px !important; }
+body.block .howto .ht-legend li:not(#_):not(#_):not(#_) { grid-template-columns: 18px 128px 1fr; gap: 12px; align-items: center; font-size: var(--fs-s) !important; }
 body.block .howto .ht-legend li > :is(i, svg):not(#_):not(#_) { width: 16px; height: 16px; color: #f4f3f1; }
 body.block .howto .ht-legend li > svg:not(#_):not(#_) { width: 15px; height: 15px; }
 .ht-sq { display: block; }
 body.block .howto .ht-now:not(#_) { background: #ecebe8; }
 body.block .howto .ht-lost:not(#_) { background: #7fd4ef; }
-body.block .howto .ht-legend b:not(#_):not(#_):not(#_) { grid-column: 2; font-size: 13.5px !important; letter-spacing: .06em; color: #f4f3f1; }
-body.block .howto .ht-legend span:not(#_):not(#_):not(#_) { grid-column: 3; font-size: 13.5px !important; color: #e9e8e6; letter-spacing: .02em; }
+body.block .howto .ht-legend b:not(#_):not(#_):not(#_) { grid-column: 2; font-size: var(--fs-s) !important; letter-spacing: .06em; color: #f4f3f1; }
+body.block .howto .ht-legend span:not(#_):not(#_):not(#_) { grid-column: 3; font-size: var(--fs-s) !important; color: #e9e8e6; letter-spacing: .02em; }
 body.block .howto .ht-legend li > span:not(#_)::before { content: "— "; position: static; border: 0; width: auto; }
 body.block .howto .ht-go:not(#_):not(#_):not(#_) { margin-top: 26px; padding: 12px 16px; background: #efeeeb; color: #1d2329; border: 0;
-  font-size: 17px !important; letter-spacing: .08em; justify-content: center; gap: 10px; }
-body.block .howto .ht-go:not(#_):not(#_):not(#_) * { font-size: 17px !important; }
+  font-size: var(--fs-m) !important; letter-spacing: .08em; justify-content: center; gap: 10px; }
+body.block .howto .ht-go:not(#_):not(#_):not(#_) * { font-size: var(--fs-m) !important; }
 body.block .howto .ht-go:not(#_):not(#_):not(#_):hover { background: #fff; }
 @media (max-width: 900px) {
-  body.block .howto .ht-h:not(#_):not(#_):not(#_):not(#_) { font-size: 22px !important; }
-  body.block .howto .ht-lede:not(#_):not(#_):not(#_) { font-size: 15px !important; }
+  body.block .howto .ht-h:not(#_):not(#_):not(#_):not(#_) { font-size: var(--fs-m) !important; }
+  body.block .howto .ht-lede:not(#_):not(#_):not(#_) { font-size: var(--fs-m) !important; }
   body.block .howto .ht-legend li:not(#_):not(#_):not(#_) { grid-template-columns: 16px 96px 1fr; }
-  body.block .howto :is(.ht-legend li, .ht-legend b, .ht-legend span):not(#_):not(#_):not(#_) { font-size: 12px !important; }
+  body.block .howto :is(.ht-legend li, .ht-legend b, .ht-legend span):not(#_):not(#_):not(#_) { font-size: var(--fs-s) !important; }
 }
 @media (min-width: 901px) {
   body.block .howto:not(#_):not(#_):not(#_) { width: min(548px, calc(100vw - 24px)); }
@@ -2343,22 +2305,22 @@ body.block .howto .ht-go:not(#_):not(#_):not(#_):hover { background: #fff; }
 /* ---------- HOW IT WORKS: WHITE PANEL, SMALLER TYPE ---------- */
 body.block .howto:not(#_):not(#_):not(#_):not(#_) { width: min(452px, calc(100vw - 24px)); padding: 22px 24px 22px;
   background: #fff !important; border: 0; box-shadow: 0 18px 50px rgba(17,42,69,.22); color: #112a45; }
-body.block .howto .ht-h:not(#_):not(#_):not(#_):not(#_):not(#_) { font-size: 22px !important; color: #112a45; }
-body.block .howto .ht-lede:not(#_):not(#_):not(#_):not(#_) { margin-top: 12px !important; font-size: 14px !important; color: #112a45; }
+body.block .howto .ht-h:not(#_):not(#_):not(#_):not(#_):not(#_) { font-size: var(--fs-m) !important; color: #112a45; }
+body.block .howto .ht-lede:not(#_):not(#_):not(#_):not(#_) { margin-top: 12px !important; font-size: var(--fs-m) !important; color: #112a45; }
 body.block .howto .ht-legend:not(#_):not(#_):not(#_):not(#_) { margin-top: 18px; padding-top: 16px; border-top-color: rgba(17,42,69,.18); gap: 10px; }
 body.block .howto .ht-legend li:not(#_):not(#_):not(#_):not(#_) { grid-template-columns: 14px 108px 1fr; gap: 10px; }
-body.block .howto :is(.ht-legend li, .ht-legend b, .ht-legend span):not(#_):not(#_):not(#_):not(#_) { font-size: 11.5px !important; }
+body.block .howto :is(.ht-legend li, .ht-legend b, .ht-legend span):not(#_):not(#_):not(#_):not(#_) { font-size: var(--fs-s) !important; }
 body.block .howto .ht-legend b:not(#_):not(#_):not(#_):not(#_) { color: #112a45; }
 body.block .howto .ht-legend span:not(#_):not(#_):not(#_):not(#_) { color: #656d75; }
 body.block .howto .ht-legend li > :is(i, svg):not(#_):not(#_):not(#_) { width: 12px; height: 12px; color: #112a45; }
 body.block .howto .ht-now:not(#_):not(#_) { background: #e3e8ed; box-shadow: inset 0 0 0 1px rgba(17,42,69,.35); }
-body.block .howto .ht-lost:not(#_):not(#_) { background: #25b8d9; }
+body.block .howto .ht-lost:not(#_):not(#_) { background: #ee6a3a; }
 body.block .howto .ht-go:not(#_):not(#_):not(#_):not(#_) { margin-top: 20px; padding: 11px 14px; background: #112a45; color: #fff; }
-body.block .howto .ht-go:not(#_):not(#_):not(#_):not(#_), body.block .howto .ht-go:not(#_):not(#_):not(#_):not(#_) * { font-size: 13px !important; }
-body.block .howto .ht-go:not(#_):not(#_):not(#_):not(#_):hover { background: #0e7f99; }
+body.block .howto .ht-go:not(#_):not(#_):not(#_):not(#_), body.block .howto .ht-go:not(#_):not(#_):not(#_):not(#_) * { font-size: var(--fs-m) !important; }
+body.block .howto .ht-go:not(#_):not(#_):not(#_):not(#_):hover { background: #bf4a1f; }
 @media (max-width: 900px) {
-  body.block .howto .ht-h:not(#_):not(#_):not(#_):not(#_):not(#_) { font-size: 18px !important; }
-  body.block .howto .ht-lede:not(#_):not(#_):not(#_):not(#_) { font-size: 13px !important; }
+  body.block .howto .ht-h:not(#_):not(#_):not(#_):not(#_):not(#_) { font-size: var(--fs-m) !important; }
+  body.block .howto .ht-lede:not(#_):not(#_):not(#_):not(#_) { font-size: var(--fs-m) !important; }
   body.block .howto .ht-legend li:not(#_):not(#_):not(#_):not(#_) { grid-template-columns: 14px 92px 1fr; }
   body.block .howto .ht-legend span:not(#_):not(#_):not(#_):not(#_) { white-space: normal; }
 }
@@ -2367,32 +2329,32 @@ body.block .howto .ht-go:not(#_):not(#_):not(#_):not(#_):hover { background: #0e
    Cool Glacier-White panel with an Iceberg Cyan bar on top (the site's accent), Arctic Navy title and labels,
    Moraine Grey explanations with deep-cyan dashes, swatches in the map's own colours (blue-grey ice / cyan lost ice),
    and a cyan button with navy text (contrast about 6.5:1) that turns navy on hover. */
-body.block .howto:not(#_):not(#_):not(#_):not(#_):not(#_) { background: #f6f8fa !important; border-top: 4px solid #25b8d9; box-shadow: 0 18px 50px rgba(17,42,69,.28); }
+body.block .howto:not(#_):not(#_):not(#_):not(#_):not(#_) { background: #f6f8fa !important; border-top: 4px solid #ee6a3a; box-shadow: 0 18px 50px rgba(17,42,69,.28); }
 body.block .howto .ht-h:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { color: #112a45; }
 body.block .howto .ht-lede:not(#_):not(#_):not(#_):not(#_):not(#_) { color: #2c3e52; }
 body.block .howto .ht-legend:not(#_):not(#_):not(#_):not(#_):not(#_) { border-top-color: rgba(17,42,69,.14); }
 body.block .howto .ht-legend span:not(#_):not(#_):not(#_):not(#_):not(#_) { color: #656d75; }
-body.block .howto .ht-legend li > span:not(#_):not(#_)::before { color: #0e7f99; }
+body.block .howto .ht-legend li > span:not(#_):not(#_)::before { color: #bf4a1f; }
 body.block .howto .ht-now:not(#_):not(#_):not(#_) { background: #d3dde6; box-shadow: inset 0 0 0 1px rgba(17,42,69,.25); }
-body.block .howto .ht-lost:not(#_):not(#_):not(#_) { background: #25b8d9; box-shadow: none; }
+body.block .howto .ht-lost:not(#_):not(#_):not(#_) { background: #ee6a3a; box-shadow: none; }
 body.block .howto .ht-legend li > :is(i, svg):not(#_):not(#_):not(#_):not(#_) { color: #112a45; }
-body.block .howto .ht-go:not(#_):not(#_):not(#_):not(#_):not(#_) { background: #25b8d9; color: #112a45; transition: background .2s, color .2s; }
+body.block .howto .ht-go:not(#_):not(#_):not(#_):not(#_):not(#_) { background: #ee6a3a; color: #112a45; transition: background .2s, color .2s; }
 body.block .howto .ht-go:not(#_):not(#_):not(#_):not(#_):not(#_):hover { background: #112a45; color: #fff; }
 
 /* ---------- HOW IT WORKS: DARK VERSION ----------
    Same layout and type sizes; Arctic Navy panel with the Iceberg Cyan top bar, white title and labels, light blue-grey
    explanations with light-cyan dashes, swatches in the map colours, cyan button with navy text (white on hover). */
 body.block .howto:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { background: rgba(17,42,69,.97) !important; border: 1px solid rgba(227,232,237,.14);
-  border-top: 4px solid #25b8d9; box-shadow: 0 18px 50px rgba(5,12,20,.45); color: #fff; }
+  border-top: 4px solid #ee6a3a; box-shadow: 0 18px 50px rgba(5,12,20,.45); color: #fff; }
 body.block .howto .ht-h:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { color: #fff; }
 body.block .howto .ht-lede:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { color: #e3e8ed; }
 body.block .howto .ht-legend:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { border-top-color: rgba(227,232,237,.20); }
 body.block .howto .ht-legend b:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { color: #fff; }
 body.block .howto .ht-legend span:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { color: #b9c6d2; }
-body.block .howto .ht-legend li > span:not(#_):not(#_):not(#_)::before { color: #5ccfe8; }
+body.block .howto .ht-legend li > span:not(#_):not(#_):not(#_)::before { color: #ee6a3a; }
 body.block .howto .ht-now:not(#_):not(#_):not(#_):not(#_) { background: #d3dde6; box-shadow: none; }
 body.block .howto .ht-legend li > :is(i, svg):not(#_):not(#_):not(#_):not(#_):not(#_) { color: #fff; }
-body.block .howto .ht-go:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { background: #25b8d9; color: #112a45; }
+body.block .howto .ht-go:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { background: #ee6a3a; color: #112a45; }
 body.block .howto .ht-go:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):hover { background: #fff; color: #112a45; }
 
 /* ---------- HOW IT WORKS: DARK GREY, NO TOP BAR ---------- */
@@ -2402,14 +2364,14 @@ body.block .howto .ht-lede:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#
 body.block .howto .ht-legend:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { border-top-color: rgba(229,228,226,.18); }
 body.block .howto .ht-legend span:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { color: #aeb4ba; }
 body.block .howto .ht-go:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { background: #e5e4e2; color: #202428; }
-body.block .howto .ht-go:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):hover { background: #25b8d9; color: #112a45; }
+body.block .howto .ht-go:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):hover { background: #ee6a3a; color: #112a45; }
 
 /* ---------- HOW IT WORKS: SOLID, ALL WHITE TEXT, SMALL HIGHLIGHTED TITLE ----------
    Opaque dark grey panel; every text in plain white (no grey or cyan tints); "HOW IT WORKS" smaller and set as a
    white tag with dark text so it stands out. */
 body.block .howto:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { background: #202428 !important; }
 body.block .howto .ht-h:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { display: inline-block; padding: 6px 10px 5px;
-  background: #fff; color: #202428; font-size: 13px !important; line-height: 1; letter-spacing: .16em; font-weight: 500; }
+  background: #fff; color: #202428; font-size: var(--fs-m) !important; line-height: 1; letter-spacing: .16em; font-weight: 500; }
 body.block .howto :is(.ht-lede, .ht-legend b, .ht-legend span, .ht-legend li > :is(i, svg)):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { color: #fff; }
 body.block .howto .ht-legend li > span:not(#_):not(#_):not(#_):not(#_)::before { color: #fff; }
 body.block .howto .ht-lede:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { margin-top: 16px !important; }
@@ -2422,7 +2384,7 @@ body.block .howto .ht-go:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_)
 body.block .howto:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { border: 0; }
 body.block .howto .ht-go:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { border: 0; outline: none; box-shadow: none;
   transition: background-color .2s ease, color .2s ease; }
-body.block .howto .ht-go:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):is(:hover, :focus-visible) { background: #25b8d9; color: #112a45; }
+body.block .howto .ht-go:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):is(:hover, :focus-visible) { background: #ee6a3a; color: #112a45; }
 
 /* How it works: dark button (a step lighter than the panel so it reads without an outline), white on hover */
 body.block .howto .ht-go:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { background: #3a4047; color: #fff; }
@@ -2453,11 +2415,10 @@ body.block .hero-scroll:not(#_):not(#_):not(#_) { bottom: 18px; }
 body.howto-open .hc-tag { display: none; }
 
 /* Timeline: the year numbers under the chart larger (the site's M size) and brighter */
-@media (min-width: 901px) { body.block .tl text.tl-ax:not(#_):not(#_):not(#_) { font-size: var(--fs-m) !important; fill: #e3e8ed !important; letter-spacing: 0; } }
+body.block .tl text.tl-ax:not(#_):not(#_):not(#_) { font-size: var(--fs-m) !important; fill: #e3e8ed !important; letter-spacing: 0; }
 
 /* Timeline: the year under the play button and larger (the site's L size) */
 @media (min-width: 901px) {
-  body.block .dock-play:not(#_):not(#_) { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
   body.block .dock-play .year:not(#_):not(#_):not(#_) { font-size: var(--fs-l) !important; line-height: .85 !important; letter-spacing: -.04em !important; }
 }
 /* the year a little larger and thinner: Space Mono has no light weight, so a stroke in the dock's own dark colour
@@ -2479,19 +2440,34 @@ body.block .tl text.tl-row:not(#_):not(#_):not(#_) { fill: #fff !important; fill
 
 /* Icons white, Iceberg Cyan on hover: chart toggles above the timeline, play, "Explore the glaciers" icon */
 body.block .tl-show button:not(#_):not(#_):not(#_) { color: #fff !important; border-color: rgba(255,255,255,.55) !important; background: rgba(255,255,255,.08) !important; transition: color .2s, border-color .2s, background-color .2s; }
-body.block .tl-show button[aria-pressed="false"]:not(#_):not(#_):not(#_) { background: transparent !important; border-color: rgba(255,255,255,.25) !important; }
-body.block .tl-show button:hover:not(#_):not(#_):not(#_) { color: #25b8d9 !important; border-color: #25b8d9 !important; background: rgba(37,184,217,.14) !important; opacity: 1 !important; }
+body.block .tl-show button:hover:not(#_):not(#_):not(#_) { color: #ee6a3a !important; border-color: #ee6a3a !important; background: rgba(238,106,58,.14) !important; opacity: 1 !important; }
 body.block #dock .play:not(#_):not(#_):not(#_) { color: #fff !important; background: rgba(255,255,255,.10) !important; transition: color .2s, background-color .2s; }
-body.block #dock .play:hover:not(#_):not(#_):not(#_) { color: #25b8d9 !important; background: rgba(37,184,217,.16) !important; }
+body.block #dock .play:hover:not(#_):not(#_):not(#_) { color: #ee6a3a !important; background: rgba(238,106,58,.16) !important; }
 body.block #gx-explore:not(#_):not(#_) .gx-explore-icon { color: #fff !important; transition: color .2s; }
-body.block #gx-explore:hover:not(#_):not(#_) .gx-explore-icon { color: #25b8d9 !important; }
+body.block #gx-explore:hover:not(#_):not(#_) .gx-explore-icon { color: #ee6a3a !important; }
 
-/* Icon squares solid white with a black icon; on hover the square turns Iceberg Cyan (icon stays dark) */
-body.block .tl-show button:not(#_):not(#_):not(#_):not(#_), body.block #dock .play:not(#_):not(#_):not(#_):not(#_), body.block #gx-explore:not(#_):not(#_):not(#_) .gx-explore-icon {
+/* White button backgrounds and hover states. */
+body.block #dock .play:not(#_):not(#_):not(#_):not(#_), body.block #gx-explore:not(#_):not(#_):not(#_) .gx-explore-icon {
   background: #fff !important; color: #111 !important; border-color: #fff !important; opacity: 1 !important; transition: background-color .2s, border-color .2s, color .2s, opacity .2s; }
-body.block .tl-show button[aria-pressed="false"]:not(#_):not(#_):not(#_):not(#_) { opacity: .45 !important; }
-body.block .tl-show button:hover:not(#_):not(#_):not(#_):not(#_), body.block #dock .play:hover:not(#_):not(#_):not(#_):not(#_), body.block #gx-explore:hover:not(#_):not(#_):not(#_) .gx-explore-icon {
-  background: #25b8d9 !important; border-color: #25b8d9 !important; color: #111 !important; opacity: 1 !important; }
+body.block .tl-show button[aria-pressed="false"]:focus-visible { outline: 2px solid #ee6a3a; outline-offset: 2px; }
+body.block #dock .play:hover:not(#_):not(#_):not(#_):not(#_) {
+  background: #ee6a3a !important; border-color: #ee6a3a !important; color: #111 !important; opacity: 1 !important; }
+
+body.block .tl-show button:not(#_):not(#_):not(#_):not(#_) {
+  background: #fff !important; border-color: #fff !important; opacity: 1 !important;
+}
+body.block .tl-show button use { fill: #111; }
+body.block .tl-show button[aria-pressed="false"]:not(#_):not(#_):not(#_):not(#_) {
+  background: #111 !important; border-color: #fff !important;
+}
+body.block .tl-show button[aria-pressed="false"] use { fill: #fff; }
+body.block .tl-show button[aria-pressed]:hover:not(#_):not(#_):not(#_):not(#_) {
+  background: #ee6a3a !important; border-color: #ee6a3a !important;
+}
+body.block .tl-show button[aria-pressed]:hover use { fill: #111; }
+body.block #gx-explore:hover:not(#_):not(#_):not(#_) .gx-explore-icon {
+  background: #ee6a3a !important; border-color: #ee6a3a !important;
+}
 
 /* "i About the data" link in the footer hidden (the panel markup stays in index.html) */
 body.block #ed-info:not(#_):not(#_):not(#_) { display: none !important; }
@@ -2501,21 +2477,18 @@ body.block #gx-explore:not(#_):not(#_):not(#_), body.block #gx-explore > span:no
 body.block #gx-explore > span:not(.gx-explore-icon):not(#_):not(#_):not(#_) { text-shadow: 0 1px 8px rgba(17,42,69,.55), 0 0 2px rgba(17,42,69,.35); }
 
 /* glacier panel: the "Modelled · year–year" line above Ice loss / Water equivalent removed */
-body.block #gx-detail .gx-water .gx-cmp-per:not(#_):not(#_) { display: none !important; }
 
 /* glacier panel: the triangle with the glacier's aerial photo is larger; a small photo credit under the figures */
-.gx-hist.has-ph svg { flex: 0 0 44%; width: 44%; max-width: 150px; }
-body.block #gx-detail .gx-hist .gx-ph-src:not(#_):not(#_) { display: block; margin-top: 6px; font-style: normal; font-size: 9px !important; letter-spacing: .04em; color: rgba(29,35,41,.5); }
+.gx-hist.has-ph svg { flex: 0 1 44%; width: 44%; max-width: 150px; }
 
 /* glacier panel: no divider lines between the rows and sections, and no "Open as block" link */
 body.block #gx-detail :is(div, section, p, h2, h3, header, ul, li, dl, dt, dd, details, summary):not(#_):not(#_):not(#_):not(#_) { border-top: 0 !important; border-bottom: 0 !important; border-left: 0 !important; border-right: 0 !important; box-shadow: none !important; }
 body.block #gx-detail hr:not(#_):not(#_) { display: none !important; }
-body.block #gx-detail .gx-block:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { display: none !important; }
 
 /* glacier panel: one type scale with the rest of the page - values and the name 16px (--fs-m), every label and note
    10px (--fs-s) in capitals with .1em tracking, as the timeline labels; units stay lower case; the method text stays prose */
-body.block #gx-detail :is(#gx-name, .gx-row strong, .gx-hist strong, .gx-cmp-v > strong, .gx-radar strong):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { font-size: var(--fs-m) !important; letter-spacing: 0 !important; line-height: 1.25 !important; }
-body.block #gx-detail :is(#gx-cantons, .gx-row > span, .gx-per, .gx-hist p, .gx-hist span, .gx-ph-src, .gx-cmp-v h3, .gx-radar span, .gx-method summary, .gx-action):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { font-size: var(--fs-s) !important; letter-spacing: .1em !important; text-transform: uppercase !important; line-height: 1.45 !important; }
+body.block #gx-detail :is(#gx-name, .gx-row strong, .gx-hist strong, .gx-cmp-v > strong, .gx-radar strong, .gx-duration-part):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { font-size: var(--fs-m) !important; letter-spacing: 0 !important; line-height: 1.25 !important; }
+body.block #gx-detail :is(#gx-cantons, .gx-row > span, .gx-per, .gx-hist p, .gx-hist span, .gx-cmp-v h3, .gx-radar span, .gx-method summary, .gx-action):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { font-size: var(--fs-s) !important; letter-spacing: .1em !important; text-transform: uppercase !important; line-height: 1.45 !important; }
 body.block #gx-detail :is(strong small, .gx-method p, .gx-method a):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { font-size: var(--fs-s) !important; letter-spacing: 0 !important; text-transform: none !important; }
 
 /* glacier panel: all text one colour - black on the white panel (no grey shades, no cyan figures) */
@@ -2534,23 +2507,35 @@ body.block #gx-detail :is(.gx-row, .gx-hist, .gx-water):not(#_):not(#_):not(#_):
 /* the section rules thinner: a hairline (0.5px on retina screens) */
 body.block #gx-detail :is(.gx-row, .gx-hist, .gx-water):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { border-top: .5px solid #111 !important; }
 
-/* glacier panel: the figures that were blue stay blue (deep Iceberg Cyan #0e7f99): the long-term loss %, ice loss and its
+/* glacier panel: the figures that were blue stay blue (deep Iceberg Cyan #bf4a1f): the long-term loss %, ice loss and its
    water equivalent; units and all other text stay black */
-body.block #gx-detail :is(.gx-hist[data-direction="loss"] strong, .gx-water .gx-cmp-v > strong, .gx-water .gx-radar strong):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { color: #0e7f99 !important; }
+body.block #gx-detail :is(.gx-hist[data-direction="loss"] strong, .gx-water .gx-cmp-v > strong, .gx-water .gx-radar strong, .gx-water .gx-duration-part):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { color: var(--water-figure, #bf4a1f) !important; }
+
+body.block .gx-water[data-direction="gain"] {
+  --water-figure: #000;
+  --water-fill: #fff;
+}
 
 /* with a glacier selected: no dark gradient on the right - the same vignette as without a selection */
 body.block.has-sel .vignette:not(#_):not(#_) { background:
   linear-gradient(rgba(229,228,226,.30), rgba(229,228,226,0) 14%, rgba(29,35,41,0) 52%, rgba(29,35,41,.72) 68%, #1d2329 92%) !important; }
+/* Scale guides are visible when fewer strips leave extra room. */
+body.block .tl .tl-value-tick { fill: #e3e8ed; font-size: var(--fs-s) !important; }
+.tl-volume-curve { fill: none; stroke: rgba(227,232,237,.78); stroke-width: 1; }
+body.block #tl-cur.tl-detail-cursor { display: inline; stroke: rgba(255,255,255,.75); stroke-width: 1; }
+
 /* the year knob on the ice-volume chart: a plain dot, no outline */
 body.block #tl-dot:not(#_):not(#_) { stroke: none !important; stroke-width: 0 !important; }
 
 /* ---- glacier list (Explore the glaciers) in the style of the glacier panel: white, black Space Mono text (16px names,
    10px capital labels with .1em tracking), thin black hairlines instead of grey frames, no grey shades ---- */
-body.block #gx-rail :is(input[type="search"], select, button, summary, .gx-loss-key):not(.gx-scrollbar):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) {
+body.block #gx-rail :is(input[type="search"], select, button, summary):not(.gx-scrollbar):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) {
   background-color: #fff !important; color: #111 !important; border: .5px solid #111 !important; border-radius: 0 !important; box-shadow: none !important;
   font-size: var(--fs-s) !important; letter-spacing: .1em !important; text-transform: uppercase !important; }
 body.block #gx-rail input[type="search"]::placeholder { color: #111; opacity: .55; }
-body.block #gx-rail :is(.gx-tools button, .gx-tools summary):hover:not(:disabled):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { background-color: #25b8d9 !important; border-color: #25b8d9 !important; color: #111 !important; }
+body.block #gx-rail :is(.gx-tools button, .gx-tools summary, #gx-search, #gx-sort):hover:not(:disabled):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { background-color: #ee6a3a !important; border-color: #ee6a3a !important; color: #111 !important; }
+body.block #gx-rail #gx-loss-filter:not(#_):not(#_):not(#_):not(#_):not(#_) { display: inline-flex; justify-self: stretch; justify-content: center; gap: 6px; cursor: pointer; }
+body.block #gx-rail #gx-loss-filter[aria-pressed="true"]:not(#_):not(#_):not(#_):not(#_):not(#_) { background-color: #111 !important; color: #fff !important; }
 /* the "All glaciers" toggle when on: black with white text */
 body.block #gx-rail #gx-all[aria-pressed="true"]:not(#_):not(#_):not(#_):not(#_):not(#_), body.block #gx-rail #gx-all.on:not(#_):not(#_):not(#_):not(#_):not(#_) { background-color: #111 !important; color: #fff !important; }
 body.block #gx-rail .gx-canton-options:not(#_):not(#_):not(#_):not(#_) { background: #fff !important; border: .5px solid #111 !important; border-radius: 0 !important; }
@@ -2558,9 +2543,18 @@ body.block #gx-rail .gx-canton-options label:not(#_):not(#_):not(#_):not(#_) { c
 /* the cards: one white column, each glacier a row with a hairline under it; names 16px, a touch heavier, as the panel heading */
 body.block #gx-rail .gx-scroll button:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) {
   background-color: #fff !important; color: #111 !important; border: 0 !important; border-bottom: .5px solid #111 !important; border-radius: 0 !important; box-shadow: none !important; }
-body.block #gx-rail .gx-scroll button .gx-card-text:not(#_):not(#_):not(#_):not(#_):not(#_) { color: #111 !important; font-size: var(--fs-m) !important; letter-spacing: 0 !important; -webkit-text-stroke: .35px currentColor; }
-body.block #gx-rail .gx-scroll button .gx-card-area:not(#_):not(#_):not(#_):not(#_):not(#_) { color: #111 !important; font-size: var(--fs-s) !important; letter-spacing: .1em !important; text-transform: uppercase; }
-body.block #gx-rail .gx-scroll button:hover:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { background-color: rgba(37,184,217,.14) !important; }
+body.block #gx-rail .gx-scroll button .gx-card-text:not(#_):not(#_):not(#_):not(#_):not(#_) { color: #111 !important; font-size: var(--fs-s) !important; letter-spacing: .065em !important; text-transform: uppercase !important; -webkit-text-stroke: var(--gx-name-stroke, .2px currentColor); }
+body.block #gx-rail .gx-scroll .gx-severe .gx-card-name:not(#_):not(#_):not(#_):not(#_) {
+  width: fit-content;
+  max-width: 100%;
+  background-image: linear-gradient(90deg, #111 calc(100% - 4ch), var(--mass-balance-loss-bar) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  --gx-name-stroke: 0;
+}
+
+body.block #gx-rail .gx-scroll button:hover:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { background-color: rgba(238,106,58,.14) !important; }
 body.block #gx-rail .gx-scroll button[aria-current]:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { background-color: #fff !important; box-shadow: inset 3px 0 0 #111 !important; }
 body.block #gx-rail .gx-scroll button.gx-severe:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { background-image: var(--p-loss-fade) !important; }
 /* cards joined into one list: no gaps, each card framed by a hairline (shared edges collapse); the width still follows glacier area */
@@ -2577,3 +2571,142 @@ body.block #gx-rail #gx-search:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) {
   background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23111' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='4.5'/%3E%3Cpath d='m10.5 10.5 3.5 3.5'/%3E%3C/svg%3E") no-repeat 9px 50% / 11px 11px !important; }
 /* glacier name hover: a light ice-grey instead of the cyan tint */
 body.block #gx-rail .gx-scroll button:hover:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { background-color: #e9eef1 !important; }
+
+body.block .tl .tl-number:not(#_):not(#_):not(#_) { font-size: var(--fs-m) !important; }
+
+/* ex148 – feedback: “All 1,291 glaciers” on the All button; keep “Largest first” readable beside it */
+body.block #gx-rail .gx-tools:not(#_):not(#_) { grid-template-columns: minmax(118px, 1fr) auto; }
+body.block #gx-rail #gx-all:not(#_):not(#_):not(#_):not(#_):not(#_) { padding-left: 8px !important; padding-right: 8px !important; white-space: nowrap; }
+body.block .gx-rail:not(#_):not(#_) { width: clamp(220px, 24vw, 310px); }
+body.block #gx-rail .gx-tools:not(#_):not(#_) { grid-template-columns: minmax(0, 1fr) auto; }
+
+/* ex153 · glacier panel: the period (1915–2026) is set at the size of the percentage above it (presentation feedback) */
+body.block #gx-detail .gx-hist div > span:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { display: block; font-size: var(--fs-m) !important; line-height: 1.25 !important; letter-spacing: 0 !important; color: #1d2329; }
+
+/* ex154 · bigger timeline (presentation feedback): the strips are 1.25× taller (1.15× up to 860 px high), see TL_K in drawTimelineEd; the dock reserves that much more room */
+@media (min-width: 901px) { body.block:not(#_) { --dock-h: 304px; } }
+@media (min-width: 901px) and (max-height: 860px) { body.block:not(#_) { --dock-h: 283px; } }
+
+/* ex156–158 · ice loss is terracotta (presentation feedback: white ice + blue loss was not intuitive). Every former
+   Iceberg Cyan of the loss family is now terracotta: #ee6a3a (map lost area, dots, chart fills, accents; ex156 tried #f04a23, ex157 #f26b3a),
+   #bf4a1f (figures on the white panels, darker for contrast), #ee6a3a (figures on the dark band). Water stays blue: */
+body.block #gx-detail :is(.gx-water .gx-duration-part, .gx-water .gx-radar strong, .gx-water .gx-cmp-v:has(.gx-duration-part) > strong):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { color: #0e7f99 !important; }
+body.block .gx-water[data-direction="gain"] :is(.gx-duration-part, .gx-radar strong, .gx-cmp-v > strong):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { color: #000 !important; }
+.gx-wfill:not(#_):not(#_):not(#_):not(#_) { fill: var(--water-fill, #25b8d9); }
+
+/* ex159 · chart colours in one palette with the terracotta loss: a mass-balance gain in a light ice slate (was sky blue #9fc3e0) */
+body.block:not(#_) { --mass-balance-gain: #a9bccb; }
+
+/* ex160 · glacier dots blue again (they show the ice left, area ∝ SGI 2023), the melt stays terracotta:
+   on hover the gap between the dot and the 1931 ring (the ice lost) fills in terracotta */
+.gl-marker:not(#_):not(#_):not(#_):not(#_)::before { background: #25b8d9 !important; }
+.gl-marker:not(#_):not(#_):not(#_):not(#_):is(:hover, :focus-visible)::before { background: #0e7f99 !important; }
+.gl-marker.has-ring:not(#_):not(#_):not(#_):is(:hover, :focus-visible)::after { background: rgba(238,106,58,.30); }
+
+/* ex161 · glacier dots white (the ice left), with a thin dark edge so they hold on the light relief */
+.gl-marker:not(#_):not(#_):not(#_):not(#_):not(#_)::before { background: #fff !important; box-shadow: 0 0 0 1px rgba(17,42,69,.55), 0 1px 3px rgba(17,42,69,.35) !important; }
+.gl-marker:not(#_):not(#_):not(#_):not(#_):not(#_):is(:hover, :focus-visible)::before { background: #fff !important; box-shadow: 0 0 0 1.5px #112a45, 0 1px 4px rgba(17,42,69,.45) !important; }
+
+/* ex162 · white dots without an edge or shadow */
+.gl-marker:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_)::before, .gl-marker:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):is(:hover, :focus-visible)::before { box-shadow: none !important; }
+
+/* ex169–170 · ice loss in a cleaner orange #ee6a3a (ex169 #ff5e26 was a touch too bright) (was the muted terracotta #ee6a3a): the lost ice in
+   01 Ice volume, the negative bars of 02 Mass balance, the lost area on the map (shader lostC, ACC in realmap.js), the
+   legend swatches, the loss figures (#ee6a3a on the dark band, #bf4a1f on the white glacier panel) and the 1931 fill on a
+   dot's hover. The summer-temperature scale, the relief and the other UI accents (buttons, hovers, focus) stay as they were. */
+body.block:not(#_) { --loss: #ee6a3a !important; --mass-balance-loss: #ee6a3a; --mass-balance-loss-bar: #ee6a3a; }
+body.block :is(.map-key .hn-lost, .hk-lost, .hist-note .hn-lost, .howto .ht-lost, .hc-bar i):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { background: #ee6a3a !important; }
+body.block :is(.ed-n.ed-loss, .ed-read .ed-n.ed-loss, .hc-dl .hc-loss, .gl-pct, .gl-pct span):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { color: #ee6a3a !important; }
+
+body.block .hero-card .hc-big:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { color: #ee6a3a !important; }
+body.block #gx-detail :is(.gx-hist[data-direction="loss"] strong, .gx-water:not([data-direction="gain"]) .gx-cmp-v:not(:has(.gx-duration-part)) > strong):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { color: #bf4a1f !important; }
+.gx-hist-base:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { fill: rgba(238,106,58,.22); stroke: #bf4a1f; }
+.gx-loss-key:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_)::before { background: linear-gradient(90deg, transparent, #ee6a3a); }
+body.block .gx-scroll button.gx-severe:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { background-image: linear-gradient(90deg, rgba(238,106,58,0) 35%, rgba(238,106,58,.55)); }
+.gx-rail:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_), .gx-detail:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { --p-loss-fade: linear-gradient(90deg, rgba(238,106,58,.42), rgba(238,106,58,.10) 55%, transparent 90%); }
+.gl-marker.has-ring:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):is(:hover, :focus-visible)::after { background: rgba(238,106,58,.30); }
+
+/* ex176 · one orange everywhere: the UI accents that had kept the terracotta (#d88968 / #a85a3c / #e8a487) - the Explore
+   icon and button hovers, the chart toggles, play, the How it works button, list selection, focus rings, the loading bar -
+   now use the melt orange #ee6a3a (darker #bf4a1f on white), so buttons, icons and the ice loss share one shade. */
+
+/* ex177 · on hover the orange buttons get a white icon (was black): Explore, play, the chart toggles, the glacier-list tools */
+body.block #gx-explore:hover:not(#_):not(#_):not(#_):not(#_) .gx-explore-icon { color: #fff !important; }   /* ex194: hover only - with focus alone (after closing the list) the icon was white on white */
+body.block #dock .play:hover:not(#_):not(#_):not(#_):not(#_):not(#_) { color: #fff !important; }
+body.block #dock .play:hover:not(#_):not(#_):not(#_):not(#_):not(#_) :is(svg, use, path) { fill: #fff !important; }
+body.block .tl-show button[aria-pressed]:hover:not(#_):not(#_):not(#_):not(#_):not(#_) use { fill: #fff !important; }
+body.block #gx-rail :is(.gx-tools button, .gx-tools summary, #gx-search, #gx-sort):hover:not(:disabled):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { color: #fff !important; }
+body.block #gx-rail :is(.gx-tools button, .gx-tools summary):hover:not(:disabled):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) :is(svg, use, path) { fill: none !important; stroke: #fff !important; }   /* ex180: the arrows are strokes; a white fill had turned them into solid triangles */
+
+/* ex179 · the ">75% loss" filter is not lit white on hover: its text stays black on the orange, and its fade swatch
+   (orange on orange would vanish) turns into a black fade */
+body.block #gx-rail #gx-loss-filter:hover:not(:disabled):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { color: #fff !important; }   /* ex181: white text on the orange */
+body.block #gx-rail #gx-loss-filter:hover:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_)::before { background: transparent; }   /* ex181: no glowing fade swatch on hover; its space stays so the text does not move */
+
+/* ex182 · the "How it works" label on the first screen is smaller, so it no longer reads like a second button next to
+   "Start exploring": 11 px (was 16 px), tighter padding */
+body.block .howto .ht-h:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { font-size: 11px !important; padding: 4px 7px 3px; letter-spacing: .14em; }
+
+/* ex183 · search field like the other list tools: on hover orange with white text, placeholder and magnifier (ex180's
+   black is removed); and no orange outline when it is clicked or typed in */
+body.block #gx-rail #gx-search:hover:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { color: #fff !important; background: #ee6a3a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='4.5'/%3E%3Cpath d='m10.5 10.5 3.5 3.5'/%3E%3C/svg%3E") no-repeat 9px 50% / 11px 11px !important; }
+body.block #gx-rail #gx-search:hover:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_)::placeholder { color: #fff !important; opacity: 1; }
+body.block #gx-rail #gx-search:is(:focus, :focus-visible):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { outline: none !important; box-shadow: none !important; }
+
+/* ex184 · no focus outline on any button or control after a click (orange or light rings removed everywhere); and the
+   ">75% loss" filter loses the white text glow (text-shadow) it had, so its hover is exactly like the other tools */
+body.block :is(button, select, summary, input, a, label, [role="button"], [tabindex], .gx-explore-icon):is(:focus, :focus-visible):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_),
+body.block #gx-explore:is(:focus, :focus-visible):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) .gx-explore-icon { outline: none !important; }
+body.block #gx-rail #gx-loss-filter:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_), body.block #gx-rail #gx-loss-filter:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_)::before { text-shadow: none !important; }
+
+/* ex185 · the dropdown chevrons of "Largest first" and "All cantons" turn white on the orange hover too */
+body.block #gx-rail :is(#gx-sort, #gx-canton-summary):hover:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m2.5 4.5 3.5 3.5 3.5-3.5' fill='none' stroke='%23fff' stroke-width='1.2'/%3E%3C/svg%3E") !important; }
+
+/* ex187 · a new hover for the glacier dots (map hover and list hover alike): the dot turns the melt orange, grows a
+   little and gets a white ring; its 1931 size shows as a thin dashed white circle, so the gap reads as the ice lost */
+.gl-marker:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_)::before { transition: scale .2s ease, background-color .2s ease, box-shadow .2s ease; }
+.gl-marker:is(:hover, :focus-visible, .hot):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_)::before { scale: 1.15; background: #ee6a3a !important; box-shadow: none !important; }   /* ex191: a smaller grow (was 1.35) */   /* ex190: no white ring */
+.gl-marker.has-ring:is(:hover, :focus-visible, .hot):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_)::after { background: transparent !important; border: 0 !important; }   /* ex189: no 1931 circle on hover, only the orange dot */
+.gl-marker:is(:hover, :focus-visible, .hot):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { z-index: 3; }
+
+/* ex192 · navigation: a hand cursor where a drag moves the map; a one-time hint the first time you get close */
+
+body.block.map-near #scene:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { cursor: grab; }
+body.block.map-near #scene:active:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { cursor: grabbing; }
+.map-hint { position: fixed; z-index: 15; left: 50%; bottom: calc(var(--dock-h, 283px) + 18px); transform: translate(-50%, 6px);
+  padding: 7px 12px 6px; background: rgba(17,20,22,.82); color: #fff; font: 400 var(--fs-s, 10px)/1.2 var(--mono-f, monospace);
+  letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .4s, transform .4s; }
+.map-hint.on { opacity: 1; transform: translate(-50%, 0); }
+body:not(.block) .map-hint { display: none; }
+
+/* ex193 · the zoom buttons are gone (index.html); the drag hint is a little smaller */
+.map-hint:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { padding: 5px 9px 4px; font-size: 9px; letter-spacing: .08em; }
+
+/* ex197 · the years under the percentage in the glacier panel (1915–2026) a little smaller than the percentage: 13 px */
+body.block #gx-detail .gx-hist div > span:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { font-size: 13px !important; }
+
+/* ex201 · the glacier name in the panel in capitals, as in the Explore list and the name plates on the map */
+body.block #gx-detail #gx-name:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) { text-transform: uppercase; letter-spacing: .04em !important; }
+
+/* ex204 · the scroll cue on the first screen: only "Scroll", with a thin arrow under it */
+body .hero-scroll:not(#_):not(#_):not(#_):not([hidden]) { display: flex; flex-direction: column; align-items: center; gap: 7px; }
+.hero-scroll .hs-arrow { display: block; width: 10px; height: 16px; }
+
+/* ex205 · "Start exploring": the page gives it focus when the window opens, and its focus style was the hover style,
+   so it looked hovered from the start and did not change under the mouse. The focused button now keeps its resting
+   colours; only the hover lights it */
+body.block .howto .ht-go:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):focus-visible:not(:hover) { background: #3a4047; color: #fff; }
+
+/* ex209 · "Map controls" next to "How it works": a small dark card above it lists how to move the map */
+body.block .ed-ctl .ed-nav { position: relative; display: inline-block; margin-right: 18px; }
+body.block .ed-ctl .ed-nav > .ed-howto { margin-right: 0; }
+body.block .ed-ctl .ed-nav-p { position: absolute; left: -12px; bottom: calc(100% + 12px); z-index: 70; display: grid; grid-template-columns: auto auto; gap: 8px 18px;
+  padding: 14px 16px; background: rgba(29,35,41,.94); color: #e5e4e2; text-shadow: none; white-space: nowrap; font: 400 10px/1.2 var(--mono-f, monospace);
+  letter-spacing: .08em; text-transform: uppercase; opacity: 0; transform: translateY(4px); pointer-events: none; transition: opacity .18s, transform .18s; }
+body.block .ed-ctl .ed-nav-p span { color: rgba(229,228,226,.55); }
+body.block .ed-ctl .ed-nav-p b { font-weight: 400; color: #e5e4e2; }
+body.block .ed-ctl .ed-nav:is(:hover, .on) .ed-nav-p, body.block .ed-ctl .ed-nav:focus-within .ed-nav-p { opacity: 1; transform: none; pointer-events: auto; }
+/* ex209b: the card hangs from the whole bottom-left row (.ed-ctl is fixed), so it lines up with "How it works" */
+body.block .ed-ctl .ed-nav:not(#_) { position: static; }
+body.block .ed-ctl .ed-nav-p:not(#_) { left: 0; }
+body.block .ed-ctl .ed-nav-p:not(#_):not(#_) { background: #1d2329; }   /* ex210: opaque, so the big year does not show through */

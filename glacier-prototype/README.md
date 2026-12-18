@@ -74,17 +74,13 @@ Run `python3 tools/prepare_data.py` in `glacier-prototype/` (Python 3 + numpy + 
 
 ```
 glacier-prototype/
-├── index.html, css/map.css, js/realmap.js   main page (Three.js r184, no build step)
-├── atlas.html, css/atlas.css, js/atlas.js   experimental light atlas: white slab map + glacier sculptures (same data)
-├── map.html                                 forwards to index.html
-├── lib/three/                               three.module.min.js, three.core.min.js, OrbitControls.js, postprocessing/ + shaders/ (MIT; the bloom glow was used by the dark version only)
-├── tools/prepare_data.py, prepare_terrain_ext.py   data preparation (originals untouched)
-├── tools/download_alti3d.py, prepare_alti3d.py     swissALTI3D tiles → 25/50/100 m relief pyramid
-├── tools/download_swissimage.py, prepare_swissimage.py   SWISSIMAGE tiles → grayscale aerial texture
-├── data-web/                                generated browser data (terrain, border, glaciers, thickness, ice model, mass balance, manifest)
-├── data/                                    original downloads (never modified)
-├── screens/                                 paper-prototype photos + description per screen
-└── archive/                                 earlier versions (01, 02, 04-demo-dashboard with random values)
+├── index.html, css/map.css, js/realmap.js   the site (Three.js r184, no build step)
+├── lib/three/                               three.module.min.js, three.core.min.js, OrbitControls.js, postprocessing/ + shaders/ (MIT)
+├── fonts/spacemono/                         Space Mono (SIL OFL)
+├── tools/                                   data download and preparation; build_publish.py builds ../publish/
+├── data-web/                                generated browser data (terrain, border, glaciers, thickness, ice model, history, swissALTI3D, SWISSIMAGE)
+└── data/                                    original downloads (never modified)
+../publish/                                  static hand-in copy of the site (built by tools/build_publish.py)
 ```
 
 
@@ -97,6 +93,8 @@ The project now has one look, taken from the glacier blocks: black page, matte g
 * **Real geography on the main map** (block look only): the map opens on all of Switzerland, north up and tilted a little, so the country's shape is read first; the national border is a white hairline; the relief is toned by elevation (Plateau, Jura and valleys darker and slightly warm, the Alps lighter, the ice near-white). On it, from swisstopo **swissTLMRegio 2026**: the lakes (≥ 0.05 km², dark and flat at their shore level in the DHM200, a faint white shoreline), the large rivers (FlowingWater, `Fluss`, class ≤ 5, thin grey-blue lines on the relief), the 16 largest towns (BuiltupP population, main place names only) and the names of the 18 lakes ≥ 8 km². Labels give way to each other and to the panels, and hide when zoomed in close. Prepared by `tools/prepare_tlmregio.py` (standard library) into `data-web/geo/lakes.json`, `rivers.json`, `places.json`; geometry only simplified (Douglas–Peucker 25 m lakes, 60 m rivers), nothing added.
 
 ## Glacier blocks (`block.html`)
+
+*Removed in December 2026 (cleanup, ex210); kept in git history. The text below describes what it was.*
 One cut-out block of relief around the Great Aletsch Glacier on black, after a 3D-terrain reference (a single terrain block with white labels on thin vertical lines). Separate page; the other pages are not changed.
 * **Five blocks** (`?g=`): 01 Aletsch (E 2,635–2,653 km, N 1,138.5–1,158.5 km), 02 Gorner (2,623–2,636 / 1,085–1,094), 03 Fiescher (2,646.5–2,659 / 1,144–1,157.5), 04 Unteraar (2,650.5–2,663.5 / 1,152.5–1,163.5), 05 Rhone (2,670–2,677 / 1,158–1,169), each inside its downloaded 2 m area. The series links at the top keep the year. Where swissALTI3D has no heights (Gorner: 8.5 % of the block, south of the Swiss border) the block is cut down to its floor and the cut is drawn like the side walls; nothing is filled in.
 * **Aletsch block:** LV95 E 2,635,000–2,653,000, N 1,138,500–1,158,500 (18 × 20 km), the swissALTI3D 2 m relief as 25 m means (`data-web/alti3d/L0`, inside the downloaded Aletsch area), heights ×1.5. The cut faces show 250 m height strata; the floor lies 500 m below the lowest point.
@@ -107,6 +105,8 @@ One cut-out block of relief around the Great Aletsch Glacier on black, after a 3
 * **Link with the main map:** the glacier card of each of the five glaciers on `index.html` has **Open as block →** (opens `block.html?g=<key>&year=<year shown>`); **← Map of Switzerland** on a block goes back to `index.html?glacier=<SGI id>&year=<year>`, which opens the map on that glacier in that year (list `BLOCKS` in `js/realmap.js`).
 
 ## Story page: how much, how fast, and the heat (`story.html`)
+
+*Removed in December 2026 (cleanup, ex210); kept in git history. The text below describes what it was.*
 
 A scrolling data story in the mood of a black-and-white mountain photograph: grey sky, white type, tiny uppercase labels, a white mark; the data chapters lie on "snow" (off-white) with dark ink, and colour appears only where it carries data (ice blue; blue / orange for cooler / warmer and gain / loss). Files: `story.html`, `css/story.css`, `js/story.js`. Every number is computed in the browser from `data-web/massbalance_swisswide.json` (GLAMOS) and `data-web/temperature_ch_summer.json` (MeteoSwiss); nothing is typed in by hand.
 
@@ -120,6 +120,8 @@ A scrolling data story in the mood of a black-and-white mountain photograph: gre
 * Charts: hand-built SVG, hover tooltips on every chart, colours checked with the data-viz palette validator (blue `#3a74a8` / orange `#cf6a3f` on `#ecebe8`: all checks pass). Works down to phone width.
 
 ## Experimental page: white slab atlas (`atlas.html`)
+
+*Removed in December 2026 (cleanup, ex210); kept in git history. The text below describes what it was.*
 
 A light alternative design using the same `data-web/` files: Switzerland as a white extruded slab with glacier sculptures rising from it (orthographic camera, gentle tilt; previous version in `archive/05-atlas-v1/`).
 * **The country is a flat white slab.** It is cut from the national border (swissBOUNDARIES3D) and has no relief; its thickness is decorative. Lakes, main rivers, the border, cities and all 1,291 glacier outlines are drawn on the top. The sheet underneath carries the real CH1903+ / LV95 grid (10 km lines, 50 km crosses).
@@ -154,9 +156,13 @@ The Swisswide series is GLAMOS's extrapolation of field observations to all Swis
 
 ## Screens (paper prototype)
 
+*Removed in December 2026 (cleanup, ex210); kept in git history. The text below describes what it was.*
+
 Every screen of the prototype has its own folder in `screens/`, numbered in the order a user sees them (`01_overview`, `02_glacier_selected`, …). Each folder has a `README.md` with the description and photos of the paper prototype; `screen.jpg` is the main photo, other images show other states of the same screen.
 
 ## Earlier versions (`archive/`)
+
+*Removed in December 2026 (cleanup, ex210); kept in git history. The text below describes what it was.*
 * `01-the-unraveling/`: light editorial strand version.
 * `02-the-unseen-p5/`: p5.js version (needs `lib/p5.min.js`; never tested).
 * `04-demo-dashboard/`: dashboard with **random demo values** (raw WebGL + D3); see its own README.
@@ -1172,3 +1178,287 @@ Fixed:
 - Photo credit wrote all flight years ("2023–2024–2025"); now a range ("2023–2025"); the sources text says flights 2023–2025 (Rhone area includes 2025).
 - The timeline volume difference showed "−0.0 km³" in 1915 and would show "−−" in years above the 1915 volume (1916–1920); now signed correctly.
 Known limits, unchanged: a glacier's modelled volume change follows its GLAMOS catchment, so glaciers of one catchment share the same % (e.g. Aletsch and Rhonegletscher −52.5%); four tiny glaciers have no modelled volume and show "—".
+
+## Map higher on the start view, zoom towards the glaciers (ex146, ex149)
+Presentation feedback: most glaciers are in the south, so the map should sit higher, above the timeline. ex146 did this by moving the orbit centre 35 km south; zooming then headed for the southern border. ex149 instead:
+* the orbit centre is on the glacier belt (Aletsch area, LV95 E 2 648 000 / N 1 150 000), so the slow sway and zooming turn around the glaciers;
+* the picture is shifted up by 6 % of the screen height with a camera view offset (`liftView`, `LIFT = 0.06`; 12 % in ex149 lifted the overview too high, ex152). It is full on the overview and fades out as you zoom in (between 30 % and 4 % of the start distance), so close-ups and glacier views are unchanged;
+* from the overview the wheel zooms towards the orbit centre (the glaciers), not to the cursor, which on the whole-country view is often over the border or the timeline. Closer than 15 % of the start distance it zooms to the cursor again.
+Files: `js/realmap.js` (`homeView`, `liftView`, render loop), cache-buster ex149.
+
+## Number of glaciers in the list (ex147–148)
+Presentation feedback: the list should say how many glaciers there are. The first try (ex147) was a separate white label under the filters; it was dropped. Now the existing reset button reads **“All 1,291 glaciers”** (the number of SGI 2023 glaciers, `glaciers.length`, written by `gxWire`). The list is a little wider (`clamp(220px, 24vw, 310px)`, 307 px at 1280 px) so “Largest first” and “All 1,291 glaciers” both fit in full. Files: `js/realmap.js`, `css/map.css` (ex148 block), cache-buster ex148.
+
+## Hover delay in the glacier list (ex150–151)
+Presentation feedback: moving the mouse down the list made the map fly from glacier to glacier. Now a name in the list highlights its glacier at once (outline and label, no camera move); the camera flies to it only if the pointer rests on the same name for 0.5 s (`GX_FLY_DELAY`; ex151 tried 1 s with a 1.4 s glide, ex152 went back to the ex150 timing on request) and the glacier is off screen, as before. Leaving the name cancels the pending move. Checked: a quick sweep over 10 names leaves the camera where it was; resting on Rhonegletscher flies there after the delay. Clicks, keyboard and touch are unchanged. The glide takes 0.65 s. Files: `js/realmap.js` (`gxPreview`, `gxPreviewFly`), cache-buster ex152.
+
+## Period as large as the percentage in the glacier panel (ex153)
+
+Presentation feedback: in the glacier panel ("Explore the glaciers" → a glacier) the modelled ice volume change (for example −52.5 %) was set at 16 px and its period (1915–2026) at 10 px in small caps, so the figure read without its years. The period now has the same size as the percentage (`--fs-m`, 16 px), in the dark text ink, on its own line under the label. Checked in the browser at 1280×800: both computed 16 px. Files: `css/map.css` (last block), cache-buster ex153. Backup: `feedback-step4`.
+
+## Slightly bigger timeline (ex154–155)
+
+Presentation feedback (Jürgen): the timeline should be bigger still. On screens wider than 900 px the three strips (ice volume, mass balance, summer temperature) are drawn a little taller: 1.15× up to 860 px window height, 1.25× above (`TL_K` in `drawTimelineEd`, `js/realmap.js`). ex154 tried 1.4× / 1.6×, which was too big. The dock reserves the extra room through `--dock-h` (283 px and 304 px, last block of `css/map.css`), so the glacier list, glacier panel and figures stay clear of it. Phones and tablets are unchanged. Checked in the browser at 1280×800: the chart is 190 px high (was 172 px), the map and the southern glaciers stay above it. Cache-buster ex155. Backups: `feedback-step5`, `feedback-step5b`.
+
+## Ice loss in terracotta (ex156–158)
+
+Presentation feedback: white for ice and blue for loss was not intuitive (blue reads as ice or water). Three loss colours were tried on copies of the site (orange, red, magenta, scratchpad `colour-preview`); the choice was orange. ex156 pushed it towards a hot red (`#f04a23`, `#b8300f`, `#ff7a52`); ex157 went back to the first orange (`#f26b3a`, `#c2461b`, `#ff8a5c`); ex158 uses the colour chosen by the team, terracotta `#D88968`. Ice stays white. Every former Iceberg Cyan of the loss family is now terracotta:
+
+- `#d88968` (was `#25b8d9`): the lost area on the map (shader `lostC` 0.847, 0.537, 0.408), the glacier dots, the lost share of the ice-volume chart, the mass-balance loss bars, the triangle in the glacier panel, the legend swatch, buttons and focus rings (`ACC` in `js/realmap.js`, `css/map.css`);
+- `#a85a3c` (was `#0e7f99`): loss figures on the white panels, a darker shade of the terracotta so the text stays readable on white, for example −52.5 % and the annual ice loss;
+- `#e8a487` (was `#5ccfe8`): loss figures on the dark band, for example the mass balance value.
+
+Water stays blue (`#0e7f99`, fill `#25b8d9`): the water equivalent in the glacier panel (last block of `css/map.css`). The cold end of the summer-temperature stripes stays blue (it no longer follows `ACC_RGB`). Checked in the browser at 1280×800 on the overview and on Aletsch. Cache-buster ex158. Backups: `feedback-step6`, `feedback-step6b`, `feedback-step6c`.
+
+## Chart colours in one palette with the terracotta (ex159)
+
+After the loss became terracotta `#D88968`, the sky blue and bright red of the summer-temperature stripes no longer matched. The charts now share one muted palette:
+
+- summer temperature stripes (and their key and the °C figure): cool slate `rgb(125,152,171)` (the ice colour `#7d98ab`) for the coolest summers → warm light grey `rgb(214,209,200)` in the middle → brick `rgb(170,66,40)` for the hottest, passing through the terracotta on the way (`summerStripeScale`, `js/realmap.js`); it stays a diverging scale with a neutral middle, only the hues changed;
+- ice volume: remaining ice slate `#7d98ab`, ice lost terracotta (unchanged);
+- mass balance: loss bars terracotta, gain bars slate (unchanged); the gain figure light slate `#a9bccb` instead of sky blue `#9fc3e0` (last block of `css/map.css`).
+
+The temperature tint on the map itself is unchanged. Checked in the browser at 1280×800. Cache-buster ex159. Backup: `feedback-step7`.
+
+## Glacier dots blue, melt terracotta (ex160)
+
+The dots on the overview stand for the ice that is left (area ∝ SGI 2023), so they are blue again (`#25b8d9`, hover `#0e7f99`), also in the legend dot. Everything that shows melt stays terracotta: the lost area on the map, the loss in the charts and panel. On hover, the gap between a dot and its 1931 ring (the ice lost) fills in terracotta. Last block of `css/map.css`. Checked in the browser at 1280×800. Cache-buster ex160. Backup: `feedback-step8`.
+
+## Glacier dots white (ex161–162)
+
+The dots for the ice left are white instead of blue, like ice, plain, with no edge or shadow (ex161 tried a thin navy edge; ex162 removed it on request). The legend dot matches. The thin 1931 ring around a dot stays. The melt stays terracotta. Last blocks of `css/map.css`. Checked in the browser at 1280×800. Cache-buster ex162. Backup: `feedback-step8b`.
+
+## Glacier markers: peaks tried, back to dots (ex163–167)
+
+ex163–166 tried white peaks instead of dots (a triangle, then the two-peak mountain of the "Explore the glaciers" icon, at the same area as the dot, with the 1931 peak in terracotta behind it on hover). On request ex167 went back to the plain white dots of ex162: `css/map.css` and `js/realmap.js` are the ex162 files again (backup `feedback-step9`); the peak versions are kept in the backups `feedback-step9b` and `feedback-step9c`. Cache-buster ex167.
+
+## Summer temperature on its own climate scale (ex168)
+
+The summer temperature no longer shares the warm tones of the ice loss. One climate scale is used for the stripes of "03 Summer temperature" (with their key, marker and the °C figure; `summerStripeScale`), the anomaly stripes (`STRIPE_STOPS`) and the map's climate tint (`CLIM_STOPS`, block look) in `js/realmap.js`:
+
+- cold: grey-blue `#6a9bc3`, then `#9cb8cc`;
+- middle: a quiet neutral `#b8c2c9` (anomaly 0, or the middle of the record for the stripes);
+- hot: deep crimson `#a61c2e`, then dark ruby `#7d1322` for the hottest summers.
+
+No orange or peach stops any more (the old 1.5 °C peach stop was dropped), so warmth never reads as the terracotta `#D88968` of ice loss. Summer stripes are stretched over the record, coldest to hottest: 0, 0.25, 0.5, 0.8, 1; anomaly stops at −2.5, −1, 0, +3, +5 °C. Checked in the browser at 1280×800. Cache-buster ex168. Backup: `feedback-step10`.
+
+## Ice loss in a cleaner orange (ex169–170)
+
+The muted terracotta `#D88968` of ice loss became a brighter, cleaner orange, only where it means lost ice. ex169 used signal orange `#ff5e26`; ex170 toned it down a touch to `#ee6a3a`:
+
+- the lost share of "01 Ice volume" and the negative bars of "02 Mass balance" (`ACC` in `js/realmap.js`, `--mass-balance-loss-bar`);
+- the lost area on the map (shader `lostC` 0.933, 0.416, 0.227) and the 1931 fill when hovering a dot;
+- the legend swatches ("Ice lost" in How it works, the map keys), the intro's loss figure and bar, the triangle in the glacier panel, the >75 % loss filter and fade;
+- loss figures: `#f59470` on the dark band (for example the mass balance value), `#bf4a1f` on the white glacier panel (−52.5 %, annual ice loss), darker for contrast.
+
+Unchanged on purpose: the summer-temperature scale (grey-blue → crimson/ruby), the relief, the water (blue), and the other UI accents that had taken the terracotta (buttons, hovers, focus rings, the loading bar); `--acc` stays `#d88968`. Overrides in the last block of `css/map.css`. Checked in the browser at 1280×800 (overview, close-up, Aletsch panel). Cache-buster ex170. Backups: `feedback-step11`, `feedback-step11b`.
+
+## Finer hover outline on the map (ex171–174)
+
+Hovering a glacier on the map drew a heavy outline (a 4 px near-black line under a 2 px white line). It is now a fine line along the same real SGI 2023 boundary: a 1.2 px white line over a soft navy halo (`#112a45`, about 2.4 px, 45 % opacity), with softer edges (`hoverOutlineOf`, `js/realmap.js`). ex172 briefly restored the heavy line and ex173 tried the SGI 1931 outline (the inventory nearest 1915); on request ex174 is the ex171 version again (restored from backup `feedback-step12b`; the 1931 version is kept in `feedback-step12d`). Cache-buster ex174.
+
+## Loss figures and their icons in the melt colour (ex175)
+
+The mass-balance figure and its icon (and the other loss figures on the dark band) were a lighter orange `#f59470`, so the icon did not match the melt on the map and in the bars. They now use the melt colour itself, `#ee6a3a` (contrast on the dark band about 5:1). The icon takes the figure's colour (`matchFigureIcon`). `css/map.css`, ex169–170 block. Cache-buster ex175. Backup: `feedback-step13`.
+
+## One orange for the UI too (ex176)
+
+The UI accents had kept the earlier terracotta (`#d88968`, `#a85a3c`, `#e8a487`) when the ice loss moved to `#ee6a3a`, so the Explore icon, button hovers, chart toggles, play, the How it works button, list selection, focus rings and the loading bar were a different orange. They now use the same melt orange `#ee6a3a` (darker `#bf4a1f` where it sits on white). The summer-temperature scale and the water blue are unchanged. `css/map.css` (all occurrences), the loading bar in `js/realmap.js`. Cache-buster ex176. Backup: `feedback-step13b`.
+
+## White icon on orange hover (ex177)
+
+On hover the icon buttons turn orange `#ee6a3a`; their black icon now turns white (Explore, play, the chart toggles, the glacier-list tools). `css/map.css`, ex177 block. Cache-buster ex177. Backup: `feedback-step13c`.
+
+## Explore icon turns white on hover too (ex178)
+
+The Explore mountain icon had a hard-coded black fill in its SVG symbol (`#icon-browse-glaciers`, `fill="#000"`), so the ex177 hover colour did not reach it. The symbol now uses `fill="currentColor"`: black on the white button at rest, white on the orange hover. `index.html`. Cache-buster ex178. Backup: `feedback-step13d`.
+
+## ">75% loss" filter: no white on hover (ex179)
+
+On hover the ">75% loss" filter turns orange like the other list tools, but its text stays black (not white), and its orange fade swatch, which vanished on the orange, becomes a black fade. `css/map.css`, ex179 block. Cache-buster ex179. Backup: `feedback-step13e`.
+
+## Search field and list arrows on hover (ex180)
+
+The ex177 rule filled the up/down arrows white on hover; they are drawn as strokes, so the fill turned them into solid triangles. They are back to the original chevrons (no fill, white stroke on the orange). The search field, like ">75% loss", keeps black text, placeholder and magnifier on the orange hover. `css/map.css` (ex177 rule fixed, ex180 block). Cache-buster ex180. Backup: `feedback-step13f`.
+
+## ">75% loss" on hover: white text, no fade swatch (ex181)
+
+On hover the ">75% loss" filter is orange with white text; its fade swatch (which read as a glow) is hidden while hovered, keeping its space so the text does not shift. `css/map.css`, ex179 rules changed. Cache-buster ex181. Backup: `feedback-step13g`.
+
+## Smaller "How it works" label on the first screen (ex182)
+
+The white "How it works" label at the top of the intro card was the same size as the "Start exploring" button and read like a second button. It is now 11 px (was 16 px) with tighter padding. `css/map.css`, ex182 block. Cache-buster ex182. Backup: `feedback-step14`.
+
+## Search field: white on orange hover, no orange focus outline (ex183)
+
+ex180 kept the search text black on hover by mistake. Now the search field behaves like the other list tools: on hover it is orange with white text, placeholder and magnifier. Clicking or typing in it no longer draws an orange outline. `css/map.css` (ex180 search rules removed, ex183 block). Cache-buster ex183. Backup: `feedback-step14b`.
+
+## No focus outlines; ">75% loss" without glow (ex184)
+
+Clicking a button or control no longer draws a focus outline (the orange and light rings are removed on all buttons, selects, inputs and links). The ">75% loss" filter had a white text glow (`text-shadow`) that the other list tools do not have; it is removed, so its hover is the same orange with white text as the others. Note: keyboard users now get no visible focus ring. `css/map.css`, ex184 block. Cache-buster ex184. Backup: `feedback-step14c`.
+
+## White dropdown chevrons on hover (ex185)
+
+The chevrons of "Largest first" and "All cantons" are background images drawn in dark ink, so they stayed dark on the orange hover. On hover they now use a white chevron. `css/map.css`, ex185 block. Cache-buster ex185. Backup: `feedback-step14d`.
+
+## From afar only dots, no hover outline (ex186)
+
+In the far view (Explore, the whole of Switzerland) the glaciers are shown as dots. Hovering a glacier there also drew its outline, which piled up on the neighbouring glaciers. The hover outline is now hidden while the dots are shown (`dotsKU ≥ 0.25`, the same threshold as the dots layer) and appears again once you zoom in. The name label and the dot hover stay. `js/realmap.js` render loop. Cache-buster ex186. Backup: `feedback-step15`.
+
+## New hover on the glacier dots (ex187)
+
+Hovering a glacier dot (on the map, or the glacier in the list) no longer just outlines the white dot. The dot turns the melt orange `#ee6a3a`, grows by 35 % and gets a thin white ring; the glacier's SGI 1931 size (the hidden ring) appears as a thin dashed white circle, so the gap between the two reads as the ice lost since 1931. `css/map.css` ex187 block; `js/realmap.js` marks the dot of the glacier hovered in the list (`.hot`). Cache-buster ex187. Backup: `feedback-step15b`.
+
+## Dot hover without the dashed circle (ex188)
+
+The dashed 1931 circle of the ex187 dot hover is removed; the glacier's 1931 size now shows as a soft white disc (22 % white, no line) behind the orange dot. `css/map.css`, ex187 block. Cache-buster ex188. Backup: `feedback-step15c`.
+
+## Dot hover: only the orange dot (ex189)
+
+The soft 1931 disc of ex188 is removed too: hovering a glacier dot now shows only the dot in the melt orange, 35 % larger, with a thin white ring. `css/map.css`, ex187 block. Cache-buster ex189. Backup: `feedback-step15d`.
+
+## Dot hover without the white ring (ex190)
+
+The thin white ring of the hovered dot is removed: on hover the dot only turns the melt orange `#ee6a3a` and grows by 35 %. `css/map.css`, ex187 block. Cache-buster ex190. Backup: `feedback-step15e`.
+
+## Smaller dot hover; drag to move the map close up (ex191)
+
+The hovered dot now grows by 15 % (was 35 %). Close up (once the dots give way to the ice, `farU < 0.5`) press-and-drag moves the map (pan along the ground) and right-drag turns it; one finger pans on touch. From afar drag still turns the whole of Switzerland, as before. The buttons are set every frame but OrbitControls reads them at pointerdown, so a drag never changes mode midway. `js/realmap.js` render loop, `css/map.css` ex187 block. Cache-buster ex191. Backup: `feedback-step15f`.
+
+## More comfortable map navigation (ex192)
+
+- Three square buttons above "Explore the glaciers", in the same style (white with a black icon; orange with a white icon on hover): zoom in, zoom out, and back to all of Switzerland. Each zoom step is ×0.6 / ×1.67 of the distance, a 0.45 s glide within the usual limits. Hidden on the intro and while the glacier list or panel is open.
+- Keys `+` / `−` zoom (`R` already returned to the overview; arrows still change the year).
+- Close up the cursor is a hand (grab / grabbing), since a drag moves the map there (ex191).
+- The first time you get close (not during a flight, the intro or the How it works card), a short hint appears for 5 s above the timeline: "Drag to move · right-drag to turn · scroll or +/− to zoom".
+
+`index.html` (`#map-nav`, `#map-hint`), `js/realmap.js` (`zoomBy`, keys, hint), `css/map.css` ex192 block. Checked at 1280×800: + three times 608 → 131 (hint appears), − to 219, frame button back to 608. Cache-buster ex192. Backup: `feedback-step16`.
+
+## Turn an open glacier; no zoom buttons; smaller hint (ex193)
+
+- The zoom in / zoom out / all-of-Switzerland buttons of ex192 are removed (`#map-nav` out of `index.html`); the `+` / `−` keys stay.
+- With a glacier open (clicked on the map or chosen in the list) a drag now turns the view around it: sideways and down to the lowest angle the map allows (about 74° from straight down). Right-drag moves. Close up without a glacier a drag still moves the map; from afar a drag turns Switzerland.
+- The drag hint is a little smaller (9 px, tighter padding). It shows once for moving the map ("Drag to move · right-drag to turn · scroll to zoom") and once the first time a glacier is open ("Drag to turn the glacier · right-drag to move · scroll to zoom"), 5 s each.
+
+`js/realmap.js` render loop, `index.html`, `css/map.css` ex193 block. Checked at 1280×800 on Aletsch: the turn hint appears; a drag turned the view from azimuth 0.43 to −0.70 rad and tilted it from 1.06 to 1.30 rad, the glacier stayed open. Cache-buster ex193. Backup: `feedback-step16b`.
+
+## Every glacier sharp when you zoom in (ex194)
+
+The sharp close-up layer (the ice and outlines painted at 2048 px, finer relief chunks, alti3D where available) was built only around an open glacier, or as one wide start window over the whole alti3D area (84 km, so only ~40 m a pixel). Zooming in anywhere else showed the coarse Switzerland-wide map, so only some glaciers looked crisp. Now `autoDetail` (`js/realmap.js`) rebuilds the close-up around what you look at once the view is close (`farU ≤ 0.35`), no glacier is open and the view has been still for 0.45 s: a square window of ±0.65× the visible span (5–18 km half-width). It is rebuilt only when the view leaves the middle of the current window or the zoom no longer fits it, at most every 1.5 s. Same data and painting as for an open glacier; nothing new is drawn.
+
+Also fixed: after closing the glacier list, focus returns to Explore and the ex177 rule turned its icon white on the white button (invisible). The white icon is now hover-only.
+
+Checked at 1280×800 on Morteratsch (far from the start area): a 21 km close-up was built around the view and the ice edges are smooth instead of blocky. Cache-buster ex194c. Backup: `feedback-step17`.
+
+## A picture in every triangle; double-click to zoom (ex195)
+
+- The triangle in the glacier panel showed the SWISSIMAGE aerial photo only for glaciers inside the five photo areas (Aletsch, Gorner, Fiescher, Unteraar, Rhone); all others had a plain triangle. Every glacier now has a picture: outside those areas it is the glacier's own relief (`gxRelief`), a grey hillshade of the swisstopo height model (DHM200, or swissALTI3D where loaded) over the glacier's box (at least 3.2 km across), light from the north-west, slopes ×2.2, with the glacier's SGI 2023 outline lightened as ice. It is real terrain of that glacier, not someone else's photo; with the 200 m model it is soft for small glaciers. Rendered once per glacier (276 × 222 px) and cached.
+- Double-click the map (not on a glacier) to glide in towards that point, to half the distance (0.7 s). The move hint now reads "Drag to move · double-click to zoom in · right-drag to turn".
+
+`js/realmap.js` (`gxRelief`, `gxPhoto`, `dblclick`), `index.html`. Checked at 1280×800: Morteratsch and Glacier de Zinal show their relief in the triangle; a double-click halved the distance (19.3 → 9.6) without opening a glacier. Cache-buster ex195c. Backup: `feedback-step18`.
+
+## Aletsch photo in every triangle (ex196)
+
+On request the triangle no longer draws the glacier's own relief (ex195): for glaciers outside the five aerial-photo areas it shows the Aletsch SWISSIMAGE photo, framed as for Aletsch, as a neutral mountain picture. This is decoration chosen for a uniform look; the picture is not of the glacier named in the panel. Glaciers inside the photo areas keep their own photo. `gxPhoto` in `js/realmap.js` (`gxRelief` kept, unused). Cache-buster ex196. Backup: `feedback-step18b`.
+
+## Smaller years in the glacier panel (ex197)
+
+The period under the percentage in the glacier panel ("1915–2026") is now 13 px, a little smaller than the 16 px percentage (it was the same size since ex153). `css/map.css`, ex197 block. Cache-buster ex197. Backup: `feedback-step19`.
+
+## Smoother glacier edges (ex198)
+
+Some glaciers looked pixelated: away from the sharp close-up window the ice and the outlines through time come from textures painted across all of Switzerland (about 85 m a pixel), and the shaders cut the ice at about half the mask value, so the edge followed the pixel stairs.
+- `softEdge`: the painted ice mask and the two outline-history textures get a slight blur (1.1 px) before upload, so the cut runs as a smooth curve. The outlines are the same SGI data; only the stair edge is softened.
+- The automatic sharp close-up window (ex194) now reaches up to 60 km across (was 36 km), so at middle distances most glaciers in view are painted at 15-30 m a pixel.
+
+`js/realmap.js`. Checked at 1280×800 around Morteratsch (middle distance, 60 km window) and Glacier de Zinal (close). Cache-buster ex198. Backup: `feedback-step20`.
+
+## Key for the glacier dots (ex199)
+
+On the far view (when the glacier dots show) a small dark key sits bottom right above the timeline: "Each dot is a glacier · bigger dot = bigger glacier", with three sample dots for 1, 10 and 80 km². The sample sizes use the same rule as the map dots (`updateGlDots`: diameter 4 + 2.4·√area px, area from SGI 2023), so they match the dots on the map. It fades out when you zoom in, open a glacier, or during the intro. `index.html` (`#dot-key`), `css/map.css` (ex199 block), `js/realmap.js` (`dots-key` body class in the render loop). Cache-buster ex199. Backup: `feedback-step21`.
+
+Update (ex199d): on request the dots key is no longer a separate box on the map. It is a row in "How it works": a three-dot icon, "Glacier dots — Location · bigger dot, bigger glacier". The `#dot-key` markup and its render-loop toggle are removed; the ex199 CSS block stays but no longer matches anything. Backup: `feedback-step21b`.
+
+## Review fixes: dots follow flights, hint leaves the far view (ex200)
+
+A review pass at 1280×800 (intro, overview, hover, glacier panel, list, year change) found two flaws:
+- The glacier dots were placed only every third frame, so during a fast camera flight (e.g. back to the whole country) they lagged and hung in the sky off the map. While the camera moves they now follow every frame (the overlap test reuses the panel boxes measured on the last full label pass).
+- The "Drag to move" hint stayed on screen after flying back to the whole-country view. It now fades as soon as the view is no longer close.
+
+`js/realmap.js`. Cache-buster ex200b. Backup: `feedback-step22`.
+
+## Glacier name in capitals in the panel (ex201)
+
+The glacier name at the top of the glacier panel is now in capitals (letter spacing .04em), as in the Explore list and the name plates on the map; it was in title case. `css/map.css`, ex201 block. Cache-buster ex201. Backup: `feedback-step23`.
+
+## Real 2 m relief for every glacier (ex202)
+
+Until now the swissALTI3D relief (2 m, reduced to 25 m) covered only the five first detail areas (Aletsch, Fiescher, Gorner, Rhone, Unteraar); every other glacier sat on the DHM200 (200 m) and looked smooth close up.
+
+- `tools/fetch_alti3d_glaciers.py` (new): every 1 × 1 km swissALTI3D tile touching the box of an SGI 2023 glacier widened by 1 km (5,331 tiles; 277 squares near the border have no swissALTI3D tile). Newest survey year per tile from the swisstopo STAC API. To spare the disk (about 5 GB of 2 m GeoTIFFs), each tile is read in memory and reduced at once to 40 × 40 cells of 25 m with the same area-weighted mean as `tools/prepare_alti3d.py`; only that is kept in `data/terrain/swissalti3d_25m/` (43 MB, list of tiles, years and source URLs in `_tiles.json`). The 798 tiles already on disk at 2 m are reduced from there and not modified.
+- `tools/prepare_alti3d_all.py` (new): builds `data-web/alti3d/` (same format: L0 25 m, L1 50 m, L2 100 m, uint16 decimetres, 8 km tiles) tile by tile, so the whole Alps need little memory. Now 213 web tiles, 57 MB in all, loaded only where you look. `index.json` gives each tile a mask of its 1 km squares with data. Checked: the old Aletsch tiles came out identical (0 dm difference).
+- `js/realmap.js`: the map reads the 1 km masks and blends the 2 m relief in wherever it exists (full weight 800 m inside, fading to the DHM200 at the edge), not only in five rectangles (`altiKm`, `altiCovers`, `altiW`). The 100 m level is blended into the base relief for all glaciers. For large close-up windows only the 50 m level is loaded up front; the 25 m tiles are fetched per piece of ground when the camera comes close (`altiHas`, `updateDetailLOD`). The start detail window stays the Aletsch area.
+
+Checked at 1280×800: Morteratsch and Glacier de Zinal now show sharp ridges and peaks close up (before: smooth DHM200 hills); no console errors. The previous `data-web/alti3d` is kept in the backup `feedback-step24/alti3d-web`. Cache-buster ex202.
+
+Update (ex202b): the relief index and tiles are now fetched with a version tag (`ALTI_VER` in `js/realmap.js`) and the index with `cache: 'no-cache'`, so a browser that had the old five-area `index.json` cached loads the new one; without this the map could keep showing the old relief. `window.__map` exposes `A` and `buildDetail` for testing. Before/after check on Morteratsch (same view, new data vs. coverage switched off): sharp ridges vs. smooth DHM200 hills.
+
+## Code clean-up (ex203)
+
+Removed only code that nothing uses any more; the site looks and works the same.
+
+`js/realmap.js` (4,928 → 4,839 lines):
+- `buildMeltLiquid` (the pink melt particles of the old points theme; its only call had been commented out).
+- `HN` / `hN`: a doubly smoothed copy of the whole height grid, computed at every start (two full blurs) but never read. Removing it also makes the start a little faster.
+- `gxRelief` / `GX_RELIEF` (the relief picture for the triangle, replaced by the Aletsch photo in ex196).
+- The hooks of the zoom buttons removed in ex193 (`map-nav`, `nav-in`, `nav-out`, `nav-home`); the `+` / `-` keys stay.
+- Unused constants `DOT_K`, `dotFP` and an unused local in `buildDetail`.
+
+`css/map.css` (2,765 → 2,694 lines): 83 rules and 6 parts of selector lists whose classes or ids no longer exist anywhere in `index.html` or the scripts (old block-page heading `bk-*`, old timeline labels `tl-rv`, `tl-sep`, `tl-sub`, old How-it-works keys `ht-steps`, `ht-keys`, `hk-*`, the Swiss flag, `map-nav`, `dot-key`, …), and the 7 comments that only described them. Rules where a removed class sat inside `:is(...)` next to live ones were kept.
+
+Not touched: the light / points / white themes and the embed mode, because `story.html` shows the map through `index.html?theme=light&embed=1`.
+
+Checked at 1280×800: computed styles of every element (about 8,000, with `::before` / `::after`) compared between the old and the new CSS in four states (overview with dots, Explore list, glacier panel, How it works): no difference apart from two elements in mid-animation. No console errors; `story.html` still loads the map. Cache-buster ex203b. Backup: `feedback-step25`.
+
+## "Start exploring" no longer freezes; shorter scroll cue (ex204)
+
+- The "How it works" window with "Start exploring" appeared while the page was still busy: about 0.8 s of frozen main thread right after it showed (painting the SGI outlines through time into two 4096 px textures, the start close-up and the first frames). A click in that time did nothing. Now `init` waits for the outline history (`loadHistory`), the start close-up (`buildHomeDetail`, which now returns its promise) and three drawn frames before the loading screen goes and the window opens (`INTRO.howtoPending`). Measured: the long task now ends before the window appears and nothing blocks in the 10 s after; the loading screen stays about 0.9 s longer.
+- The scroll cue on the first screen reads only "Scroll", with a thin arrow under it (was "Scroll to the map ↓" on one line).
+
+`js/realmap.js`, `index.html`, `css/map.css` (ex204 block). Cache-buster ex204b. Backup: `feedback-step26`.
+
+## "Start exploring" changes colour on hover (ex205)
+
+When the How it works window opens, the page puts focus on "Start exploring" (so Enter works at once). Its `:focus-visible` style was the same as its hover style (white), so in a normal browser it looked hovered from the start and did not change under the mouse until you clicked somewhere else. Now the focused button keeps its resting colours (dark grey #3a4047, white text) and only the hover turns it white. Checked with focus-visible on (via the keyboard): dark at rest, white under the mouse. `css/map.css`, ex205 block. Cache-buster ex205. Backup: `feedback-step27`.
+
+## Cleanup: the block page and map.html removed (ex206)
+
+- Removed `block.html`, `js/block.js`, `css/block.css` (the separate page of one glacier as a cut-out block) and `map.html` (an old page that only redirected to `index.html`). The site no longer linked to them in any visible place.
+- With them went everything that pointed there: the five "blocks" links in the hidden "About the data" panel (`index.html`), the "Open as block →" link and the `BLOCKS` list in `js/realmap.js`, and 11 CSS rules of that link in `css/map.css` (`.tri-block`, `.gx-block`). `index.html?glacier=<SGI id>&year=<year>` still opens a glacier in a year.
+- Kept: `atlas.html` and `story.html` (other versions of the site), `archive/`, `screens/`, all data. The files can be restored from git history (last in commit 84577e3) or from the backup `feedback-step28`.
+
+Cache-buster ex206.
+
+## Calmer glide between glaciers in Explore Glaciers (ex207)
+
+Hovering a name in the Explore Glaciers list moves the map to that glacier if it is off screen. The glide always took 0.65 s, so from afar, where one step between glaciers crosses a large part of the screen, the map whipped across. Now its length grows with how far it goes compared with the view: 1000 + 1400 × (distance travelled / camera distance) ms, between 1.1 and 1.9 s. Measured from a mid distance: 65–89 km steps now take 1.36–1.49 s (were 0.65 s). The 0.5 s rest before the glide and the flight when a glacier is clicked (3 s) are unchanged. `js/realmap.js` (`gxPreviewFly`). Cache-buster ex207. Backup: `feedback-step29`.
+
+## Turn the map close up without selecting a glacier (ex208)
+
+Close up, a drag used to move the map (pan), and it turned only once a glacier was clicked. Now a left-drag always turns the view, all the way round (360°), with or without a glacier open; right-drag moves the map; scroll zooms; double-click zooms in. The one-time hint close up now reads "Drag to turn · right-drag to move · double-click to zoom in". The hand cursor stays close up. `js/realmap.js` (frame loop, ex208), `index.html` (hint text). Cache-buster ex208. Backup: `feedback-step30`.
+- ex208b: moving the map is Shift + drag (also Cmd/Ctrl + drag, right-drag, two-finger click-drag on a trackpad, or the arrow keys; OrbitControls switches a left-drag to pan while one of these keys is held). The hints now name Shift + drag.
+- ex208c (at the author's request, the other way round): close up, with or without a glacier open, a drag moves the map and Shift + drag (also Cmd/Ctrl + drag or right-drag) turns it all the way round, so no glacier has to be clicked first. From afar a drag still turns Switzerland. Hints: "Drag to move · Shift + drag to turn · …".
+
+## "Map controls" next to "How it works" (ex209)
+
+A small "Map controls" button sits next to "How it works" at the bottom left. On hover or click a dark card above it lists: Drag = move the map, Shift + drag = turn it around, Scroll = zoom, Double-click = zoom in, Click a glacier = open its card. A second click, Esc or a click elsewhere closes it. `index.html` (`#ed-nav`), `js/realmap.js` (in `setupHowto`), `css/map.css` (ex209 block). Cache-buster ex209. Backup: `feedback-step31`.
+
+## Hand-in folder `publish/` (static site)
+
+`python3 glacier-prototype/tools/build_publish.py` builds `publish/` at the root of the repository: only what `index.html` needs (page, `css/map.css`, `js/realmap.js`, three.js, Space Mono, `data-web/`), every file and folder renamed to lowercase-with-hyphens (`OrbitControls.js` → `orbit-controls.js`, `SpaceMono-Bold.ttf` → `space-mono-bold.ttf`, `alti3d/L0` → `alti3d/l0`) with the references rewritten in the copy. The project itself is not changed. `publish/README.md` and `publish/preview.png` are written by hand and kept across rebuilds. Rebuild after every change to the site. Test with `python3 -m http.server 8790` inside `publish/`.
+
+
+## Cleanup: old versions removed (ex210)
+
+At the author's request the old versions of the site were deleted: `atlas.html` + `css/atlas.css` + `js/atlas.js`, `story.html` + `css/story.css` + `js/story.js`, `archive/` (15 earlier designs), `screens/` (paper-prototype photos), `data-templates/`, and `lib/d3.min.js` (used by none of the remaining files). Also removed: `tools/__pycache__/` and the empty `Icon` file in the repository root. The voice-over files were moved out of the repository (to the Desktop). The site (`index.html`) used none of these files. Everything deleted is in git history (last commit 14a9bf2) and in the backup `feedback-step32`. `index.html?embed=1` (the mode story.html used) still exists in the code but nothing opens it any more.
+- ex210 also: the "Map controls" card now hangs from the whole bottom-left row (left edge in line with "How it works") and is opaque (#1d2329), so it covers the big year cleanly instead of starting in its middle. Cache-buster ex210. `publish/` rebuilt and tested in the browser from its own server (port 8790): loads, Start exploring, overview, Map controls, a glacier close-up with swissALTI3D tiles (217 loaded), no failed requests, no console errors.

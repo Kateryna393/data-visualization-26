@@ -1,0 +1,6 @@
+{
+  "note": "Temperature series for the timeline and the Climate mode (built by tools/prepare_climate.py).",
+  "series": [
+    "temperature_ch_summer.json"
+  ]
+}
